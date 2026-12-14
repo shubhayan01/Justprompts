@@ -167,6 +167,55 @@ function demoRankWeek(rng, weekIdx, totalWeeks) {
   return keywords;
 }
 
+// ── Demo AI-Optimization results (DataForSEO LLM Responses shape) ─────────────
+// Turn the latest week's runs into the per-engine shape the Suggestion tab and
+// the Google/ChatGPT tabs render, so demo mode showcases all four LLM segments.
+function tagDemoDomain(domain) {
+  if (domain.includes(BRAND.domain)) return { isBrand: true };
+  const c = COMPETITORS.find((c) => domain.includes(c.domain));
+  return c ? { isCompetitor: true, competitorName: c.name } : {};
+}
+function demoLlmFor(engId, runs) {
+  const rows = runs.filter((r) => r.engineId === engId && r.attempt === 1).map((r) => {
+    const sources = (r.citations || []).map((c, i) => {
+      const domain = String(c.url).replace(/^https?:\/\//, '').split('/')[0].replace(/^www\./, '');
+      return { rank: i + 1, label: c.title || domain, title: c.title, domain, url: c.url, ...tagDemoDomain(domain) };
+    });
+    const citedIdx = sources.findIndex((s) => s.isBrand);
+    const entities = [{
+      name: BRAND.name, isBrand: true, mentioned: r.brand.mentioned,
+      cited: citedIdx >= 0, sourceRank: citedIdx >= 0 ? citedIdx + 1 : null,
+    }];
+    for (const c of (r.competitors || [])) {
+      entities.push({ name: c.name, isBrand: false, mentioned: !!c.mentioned, cited: !!c.cited, sourceRank: null });
+    }
+    return {
+      promptId: r.promptId, prompt: r.promptText, answer: r.answer, sources, entities,
+      brand: { mentioned: r.brand.mentioned, cited: citedIdx >= 0, sourceRank: citedIdx >= 0 ? citedIdx + 1 : null },
+    };
+  });
+  const ok = rows.filter((r) => !r.error);
+  const mentioned = ok.filter((r) => r.brand.mentioned).length;
+  const cited = ok.filter((r) => r.brand.cited).length;
+  const counts = new Map();
+  for (const r of rows) for (const s of r.sources) {
+    if (!s.domain) continue;
+    const e = counts.get(s.domain) || { domain: s.domain, count: 0, isBrand: s.isBrand, isCompetitor: s.isCompetitor, competitorName: s.competitorName };
+    e.count++; counts.set(s.domain, e);
+  }
+  const topDomains = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, 12);
+  return {
+    ts: new Date().toISOString(), platform: engId, model: engId + '-demo', cost: 0,
+    results: rows,
+    summary: {
+      prompts: rows.length, answered: ok.length, mentioned, cited,
+      mentionRate: ok.length ? Math.round((mentioned / ok.length) * 100) : 0,
+      citationRate: ok.length ? Math.round((cited / ok.length) * 100) : 0,
+      topDomains,
+    },
+  };
+}
+
 // Build the whole demo project object (ready to insert into the store).
 export function buildDemoProject() {
   const rng = makeRng(7);
@@ -215,6 +264,12 @@ export function buildDemoProject() {
     });
     if (week === 1) { project.runs = runs; project.lastSummary = summary; } // keep the latest week's detail
   }
+
+  // Per-engine AI-Optimization results for the Suggestion / Google / ChatGPT tabs.
+  project.gptResults = demoLlmFor('chatgpt', project.runs);
+  project.geminiResults = demoLlmFor('gemini', project.runs);
+  project.claudeResults = demoLlmFor('claude', project.runs);
+  project.perplexityResults = demoLlmFor('perplexity', project.runs);
 
   // ── Google rank-tracking demo: 8 weekly checks, improving over time. ──
   const rankRng = makeRng(42);

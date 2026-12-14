@@ -12,6 +12,7 @@ import { trackProject } from './src/track.js';
 import { computeScore, recommend } from './src/score.js';
 import { trackRanks, validateDfs, defaultTrackedKeywords, snapshotOf } from './src/ranktrack.js';
 import { validateSemrush, enrichKeywords, relatedKeywords, domainOrganic, compareDomains, countryCode, UNIT_COST } from './src/semrush.js';
+import { trackAiOverview, trackLlm, defaultAiConfig, availableModels } from './src/aiov.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -469,6 +470,127 @@ app.post('/api/projects/:id/semrush/compare', wrap(async (req, res) => {
   await store.mutate(project.id, (p) => { p.semrushCompare = payload; });
   ok(res, { compare: payload });
 }));
+
+// ── AI search visibility (Google AI Overview + ChatGPT + Gemini via DataForSEO) ─
+// Stored results + AI config so reloads don't re-spend credits.
+app.get('/api/projects/:id/ai', wrap(async (req, res) => {
+  const project = await store.getProject(req.params.id);
+  if (!project) return fail(res, 404, 'not found');
+  ok(res, {
+    configured: dfsConfigured(), source: dfsSource(), login: dfsLoginMasked(),
+    config: defaultAiConfig(project),
+    overview: project.aiovResults || null,
+    chatgpt: project.gptResults || null,
+    gemini: project.geminiResults || null,
+    claude: project.claudeResults || null,
+    perplexity: project.perplexityResults || null,
+    promptCount: (project.prompts || []).length,
+  });
+}));
+
+// Available LLM model names per platform (from DataForSEO), so Settings can
+// show what THIS account can actually use. Best-effort; [] if not reachable.
+app.get('/api/ai/models', wrap(async (req, res) => {
+  if (!dfsConfigured()) return ok(res, { models: {}, configured: false });
+  const platforms = ['chat_gpt', 'gemini', 'claude', 'perplexity'];
+  const entries = await Promise.all(platforms.map(async (p) => [p, await availableModels(p)]));
+  ok(res, { configured: true, models: Object.fromEntries(entries) });
+}));
+
+// Save the AI search settings (location / language / device / models / toggles).
+app.put('/api/projects/:id/ai/config', wrap(async (req, res) => {
+  const project = await store.getProject(req.params.id);
+  if (!project) return fail(res, 404, 'not found');
+  const b = req.body || {};
+  const cur = defaultAiConfig(project);
+  const config = {
+    location: (b.location ?? cur.location).toString(),
+    language: (b.language ?? cur.language).toString(),
+    device: (b.device ?? cur.device).toString(),
+    gptModel: (b.gptModel ?? cur.gptModel).toString(),
+    geminiModel: (b.geminiModel ?? cur.geminiModel).toString(),
+    claudeModel: (b.claudeModel ?? cur.claudeModel).toString(),
+    perplexityModel: (b.perplexityModel ?? cur.perplexityModel).toString(),
+    webSearch: b.webSearch !== undefined ? !!b.webSearch : cur.webSearch,
+    screenshots: b.screenshots !== undefined ? !!b.screenshots : cur.screenshots,
+  };
+  await store.mutate(project.id, (p) => { p.aiConfig = config; });
+  ok(res, { config });
+}));
+
+// Resolve the prompts to run (optional ?prompts=id,id filter), newest selection wins.
+function pickPrompts(project, req) {
+  const ids = req.query.prompts ? String(req.query.prompts).split(',').filter(Boolean) : null;
+  const all = project.prompts || [];
+  return ids ? all.filter((p) => ids.includes(p.id)) : all;
+}
+
+// Google AI Overview over the project's prompts (SSE streaming progress + screenshots).
+app.get('/api/projects/:id/ai/overview/track', async (req, res) => {
+  const project = await store.getProject(req.params.id);
+  if (!project) return fail(res, 404, 'not found');
+  if (!dfsConfigured()) return fail(res, 400, 'Connect DataForSEO first (⚙️ Settings).');
+  const prompts = pickPrompts(project, req);
+  if (!prompts.length) return fail(res, 400, 'No prompts yet — generate prompts on the Prompts tab first.');
+
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const heartbeat = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 15_000);
+  req.on('close', () => clearInterval(heartbeat));
+
+  const config = defaultAiConfig(project);
+  send('start', { total: prompts.length, location: config.location });
+  try {
+    const results = await trackAiOverview({
+      project, prompts, config,
+      onProgress: (done, total, row) => send('progress', { done, total, row }),
+      onScreenshot: (promptId, url) => send('screenshot', { promptId, url }),
+      onPhase: (phase) => send('phase', { phase }),
+    });
+    await store.mutate(project.id, (p) => { p.aiovResults = results; });
+    send('done', { results });
+  } catch (e) { send('error', { error: e.message }); }
+  clearInterval(heartbeat);
+  res.end();
+});
+
+// ChatGPT or Gemini answers over the project's prompts (SSE streaming progress).
+app.get('/api/projects/:id/ai/llm/track', async (req, res) => {
+  const project = await store.getProject(req.params.id);
+  if (!project) return fail(res, 404, 'not found');
+  if (!dfsConfigured()) return fail(res, 400, 'Connect DataForSEO first (⚙️ Settings).');
+  const VALID_PLATFORMS = ['chat_gpt', 'gemini', 'claude', 'perplexity'];
+  const platform = VALID_PLATFORMS.includes(req.query.platform) ? req.query.platform : 'chat_gpt';
+  const prompts = pickPrompts(project, req);
+  if (!prompts.length) return fail(res, 400, 'No prompts yet — generate prompts on the Prompts tab first.');
+
+  res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
+  const send = (event, data) => res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  const heartbeat = setInterval(() => { try { res.write(': ping\n\n'); } catch {} }, 15_000);
+  req.on('close', () => clearInterval(heartbeat));
+
+  const cfg = defaultAiConfig(project);
+  const modelByPlatform = {
+    chat_gpt: cfg.gptModel, gemini: cfg.geminiModel, claude: cfg.claudeModel, perplexity: cfg.perplexityModel,
+  };
+  const config = { model: modelByPlatform[platform], webSearch: cfg.webSearch };
+  send('start', { total: prompts.length, platform, model: config.model });
+  try {
+    const results = await trackLlm({
+      platform, project, prompts, config,
+      onProgress: (done, total, row) => send('progress', { done, total, row }),
+    });
+    await store.mutate(project.id, (p) => {
+      if (platform === 'gemini') p.geminiResults = results;
+      else if (platform === 'claude') p.claudeResults = results;
+      else if (platform === 'perplexity') p.perplexityResults = results;
+      else p.gptResults = results;
+    });
+    send('done', { results });
+  } catch (e) { send('error', { error: e.message }); }
+  clearInterval(heartbeat);
+  res.end();
+});
 
 // ── Score / history ─────────────────────────────────────────────────────────────
 app.get('/api/projects/:id/score', wrap(async (req, res) => {

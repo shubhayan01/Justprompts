@@ -103,7 +103,8 @@ This repo includes a `render.yaml` blueprint. Two ways to ship it:
 - **Live vs. knowledge:** engines marked **live web** (Gemini grounding, Perplexity) reflect the *real-time web* with real citations — the most faithful GEO signal. Other engines answer from model knowledge, which is still a valid signal ("is my brand baked into the model?").
 - **Mention detection** is deterministic first (exact name + domain match in text *and* in citations), then an LLM judge adds rank / recommended / sentiment. The two are merged so nothing is missed.
 - **Free tiers have rate limits.** If a run errors with `429`, wait a minute or track fewer prompts/engines at once. Errors are shown per-run, never hidden.
-- **Model IDs drift.** Every engine's model is overridable in `.env` (e.g. `GROQ_LLAMA_MODEL=...`, `OR_GPT_MODEL=...`). If an engine errors with "model not found", point it at a current model from that provider.
+- **Model IDs drift.** Every engine's model is overridable in `.env` (e.g. `GROQ_LLAMA_MODEL=...`, `OR_GPT_MODEL=...`). If an engine errors with "model not found", point it at a current model from that provider. The DataForSEO LLM engines (Suggestion / Google / ChatGPT tabs) auto-pick a model your account actually supports, and Settings has a **"Load models my account supports"** button.
+- **DataForSEO prices** (per [dataforseo.com/pricing](https://dataforseo.com/pricing), Dec 2026): LLM Responses **Live** = `$0.0006` per call **+ the model's own token charge** (cheap models ≈ `$0.002`/answer; premium models more); Google Organic **Live Advanced** SERP = `$0.002` base (deeper `depth` scans cost more); SERP **screenshot** = `$0.004` each. Pre-run figures in the UI are estimates — the **exact spend is returned by the API and shown after each run**.
 - All data is stored locally in `data/db.json` — portable and inspectable. Nothing leaves your machine except the API calls you trigger.
 
 ## Project layout

@@ -1,5 +1,6 @@
 node_modules/
 .env
 data/db.json
+data/ghost-profile/
 *.log
 .DS_Store

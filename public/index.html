@@ -21,60 +21,30 @@
     </a>
     <div class="spacer"></div>
     <div id="engineStatus" class="engines"><span class="muted small">Checking engines…</span></div>
+    <button id="pdfBtn" class="gearbtn" title="Download the full project report as one PDF" aria-label="Download PDF report">⬇ <span class="gl">PDF report</span></button>
+    <button id="settingsBtn" class="gearbtn" title="API keys &amp; settings" aria-label="Settings">⚙️ <span class="gl">Settings</span></button>
   </header>
 
   <main class="wrap">
 
     <div class="pagehead">
       <h1>Track your brand across AI answers</h1>
-      <p>Scan your site, turn its topics into the questions buyers actually ask AI assistants, then measure how often ChatGPT, Gemini, Claude &amp; others name and cite you — versus your competitors.</p>
+      <p>Scan your site, turn its topics into the questions buyers actually ask AI assistants, then measure how often ChatGPT, Gemini &amp; Google's AI Overview name and cite you — versus your competitors.</p>
     </div>
 
     <!-- Tabs -->
     <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-      <button class="tab active" data-tab="setup" role="tab">Setup</button>
-      <button class="tab" data-tab="website" role="tab">Website</button>
+      <button class="tab active" data-tab="website" role="tab">Website</button>
       <button class="tab" data-tab="keywords" role="tab">Keywords</button>
       <button class="tab" data-tab="ranks" role="tab">Google Rank</button>
       <button class="tab" data-tab="prompts" role="tab">Prompts</button>
-      <button class="tab" data-tab="results" role="tab">Results</button>
+      <button class="tab" data-tab="google" role="tab">Google</button>
+      <button class="tab" data-tab="chatgpt" role="tab">ChatGPT</button>
+      <button class="tab" data-tab="results" role="tab">Suggestion</button>
     </nav>
 
-    <!-- Engine status / keys -->
-    <section class="card tabpanel active" data-tab="setup">
-      <div class="tag">Engines</div>
-      <h2>Answer engines</h2>
-      <p class="muted">Every engine with a key is live. Scanning &amp; keywords work with no key; ranking needs at least one. New here? <b>Load demo data</b> to explore a fully-populated dashboard instantly — no keys, no waiting.</p>
-      <div class="toolbar" style="margin-top:0 0 4px"><button id="demoBtn" class="ghost small">✨ Load demo data</button><span id="demoStatus" class="muted small"></span></div>
-      <div id="keyHint"></div>
-      <details id="keysPanel">
-        <summary>🔑 Add / manage API keys</summary>
-        <p class="muted small">Saved in <b>this browser</b> and sent to the server (held in memory, never written to disk). Free Groq key: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.</p>
-        <div class="row">
-          <div><label>Groq API key <span class="muted">(free)</span></label><input type="password" id="key_groq" placeholder="gsk_…" autocomplete="off"></div>
-          <div><label>Gemini API key <span class="muted">(free · live web)</span></label><input type="password" id="key_gemini" placeholder="AIza…" autocomplete="off"></div>
-        </div>
-        <div class="row">
-          <div><label>OpenRouter API key <span class="muted">(all models)</span></label><input type="password" id="key_openrouter" placeholder="sk-or-…" autocomplete="off"></div>
-        </div>
-        <details style="margin-top:8px"><summary class="small" style="cursor:pointer;color:var(--ink-soft)">More: OpenAI, Anthropic, Perplexity</summary>
-          <div class="row">
-            <div><label>OpenAI</label><input type="password" id="key_openai" autocomplete="off"></div>
-            <div><label>Anthropic</label><input type="password" id="key_anthropic" autocomplete="off"></div>
-            <div><label>Perplexity</label><input type="password" id="key_perplexity" autocomplete="off"></div>
-          </div>
-        </details>
-        <div class="toolbar"><button id="saveKeysBtn">Save keys</button><button id="clearKeysBtn" class="ghost small">Clear saved</button><span id="keysStatus" class="muted small"></span></div>
-      </details>
-      <label class="checkbox small"><input type="checkbox" id="preferFree" checked> Use free engines only</label>
-      <label class="checkbox small" style="margin-left:18px"><input type="checkbox" id="ghostToggle"> Include real web engines <span class="muted">(headless browser — ChatGPT &amp; Google AI, no API cost)</span></label>
-      <div id="ghostHint" class="hint hidden" style="margin-top:10px">
-        <b>Headless browser engines are best-effort.</b> They drive the real ChatGPT &amp; Google pages locally — no API cost, but they can need a one-time login or hit a CAPTCHA, and may break when those sites change. Run locally with <code>npm i playwright &amp;&amp; npx playwright install chromium</code>, and <code>GHOST_HEADLESS=0</code> for the first sign-in.
-      </div>
-    </section>
-
     <!-- Website -->
-    <section class="card tabpanel" data-tab="website" id="scanCard">
+    <section class="card tabpanel active" data-tab="website" id="scanCard">
       <div class="tag">Website</div>
       <h2>Scan your website</h2>
       <p class="muted">We crawl your pages to learn what you're about — no need to list keywords yourself.</p>
@@ -82,8 +52,8 @@
         <div style="flex:3 1 260px"><label>Website URL</label><input type="text" id="siteUrl" placeholder="justwords.co.uk"></div>
         <div style="flex:1 1 90px"><label>Max pages</label><input type="number" id="maxPages" value="150" min="1" max="400"></div>
       </div>
-      <details style="margin-top:10px">
-        <summary class="small" style="cursor:pointer;color:#8a6a00;font-weight:700">Advanced: brand name, aliases, competitors</summary>
+      <details style="margin-top:10px" open>
+        <summary class="small" style="cursor:pointer;color:var(--accent);font-weight:700">Advanced: brand name, aliases, competitors</summary>
         <div class="row">
           <div><label>Brand name <span class="muted">(auto from URL if blank)</span></label><input type="text" id="brandName" placeholder="Justwords"></div>
           <div><label>Aliases <span class="muted">(comma-separated)</span></label><input type="text" id="brandAliases" placeholder="Just Words, JW"></div>
@@ -122,16 +92,6 @@
 
       <div id="rankConnBar" class="hint" style="margin-top:4px"></div>
 
-      <details id="rankSettings">
-        <summary>⚙️ DataForSEO credentials &amp; location</summary>
-        <p class="muted small">Basic-auth <b>login + password</b> (not a single token). Held in server memory. Get them at <a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener">app.dataforseo.com/api-access</a>.</p>
-        <div class="row">
-          <div><label>Login <span class="muted">(account email)</span></label><input type="text" id="dfs_login" placeholder="you@example.com" autocomplete="off"></div>
-          <div><label>Password</label><input type="password" id="dfs_password" placeholder="••••••••" autocomplete="off"></div>
-        </div>
-        <div class="toolbar"><button id="saveDfsBtn" class="small">Save &amp; test</button><span id="dfsStatus" class="muted small"></span></div>
-      </details>
-
       <div class="row" style="margin-top:12px">
         <div style="flex:1 1 200px"><label>Search location</label>
           <select id="rankLocation">
@@ -156,7 +116,7 @@
       </div>
 
       <label style="margin-top:12px;display:block">Keywords to track <span class="muted" id="rankKwCount"></span></label>
-      <p class="muted small" style="margin:2px 0 6px">One per line. These default to the keywords mined from your site — edit freely. Each keyword = 1 Google SERP lookup (~$0.0035).</p>
+      <p class="muted small" style="margin:2px 0 6px">One per line. These default to the keywords mined from your site — edit freely. Each keyword = 1 live Google SERP lookup via DataForSEO (from ~$0.002; deeper scans cost more). The exact spend is shown after each check.</p>
       <textarea id="rankKeywords" rows="8" style="width:100%;font-family:inherit;font-size:14px;padding:10px;border-radius:10px" placeholder="content marketing agency&#10;seo services uk&#10;…"></textarea>
 
       <div class="toolbar">
@@ -170,18 +130,9 @@
       <div class="hr" style="margin:22px 0 10px"></div>
       <div class="tag">Semrush</div>
       <h2 style="margin-top:6px">Keyword data &amp; competitor comparison</h2>
-      <p class="muted">Real search volume, keyword difficulty, CPC and intent for your keywords — plus your Google organic rankings and a side-by-side comparison with competitors. Cost-aware: results are cached and each run shows its unit cost before spending.</p>
+      <p class="muted">Real search volume, keyword difficulty, CPC and intent for your keywords — plus your Google organic rankings and a side-by-side comparison with competitors. Add your Semrush key under <b>⚙️ Settings</b>. Cost-aware: results are cached and each run shows its unit cost before spending.</p>
 
       <div id="semConnBar" class="hint" style="margin-top:4px"></div>
-
-      <details id="semSettings">
-        <summary>⚙️ Semrush API key</summary>
-        <p class="muted small">A single v4 <b>Apikey</b> token (starts <code>semrtkn-pat-…</code>, <em>not</em> the classic hex key). Held in server memory. Create/permission it at <a href="https://www.semrush.com/accounts/api-keys/active" target="_blank" rel="noopener">semrush.com/accounts/api-keys</a> — needs a plan with API access + units.</p>
-        <div class="row">
-          <div style="flex:1 1 320px"><label>API key</label><input type="password" id="sem_key" placeholder="semrtkn-pat-…" autocomplete="off"></div>
-        </div>
-        <div class="toolbar"><button id="saveSemBtn" class="small">Save &amp; test</button><span id="semStatus" class="muted small"></span></div>
-      </details>
 
       <div class="toolbar" style="margin-top:12px">
         <button id="semKwBtn" class="pin-btn">Enrich keywords</button>
@@ -195,31 +146,187 @@
     <!-- Prompts -->
     <section id="promptCard" class="card tabpanel" data-tab="prompts">
       <div class="tag">Prompts</div>
-      <h2>Prompts to test</h2>
-      <p class="muted">Real questions buyers ask AI assistants. We never mention your brand — so we can see whether you get named on your own.</p>
+      <h2>Prompts to test <span id="promptCountBadge" class="count-badge"></span></h2>
+      <p class="muted">Real questions buyers ask AI assistants. We never mention your brand — so we can see whether you get named on your own. These same prompts drive the <b>Suggestion</b>, <b>Google</b> &amp; <b>ChatGPT</b> tabs. Add as many as you like — every change is saved automatically.</p>
       <div class="toolbar">
+        <button id="addPromptBtn" class="pin-btn">+ Add prompt</button>
         <button id="genPromptsBtn" class="ghost small">Regenerate</button>
         <input type="number" id="promptCount" value="15" min="3" max="40" style="width:70px;flex:0 0 auto" aria-label="Number of prompts">
-        <button id="addPromptBtn" class="ghost small">+ Add your own</button>
-        <button id="savePromptsBtn" class="ghost small">Save edits</button>
+        <button id="savePromptsBtn" class="ghost small">Save all</button>
         <span id="promptStatus" class="muted small"></span>
       </div>
+      <div id="promptCostHint" class="hint" style="margin-top:12px"></div>
       <div id="promptOut" style="margin-top:14px"></div>
-      <h3>Engines to check</h3>
-      <div id="trackEngines" class="engines"></div>
-      <div class="toolbar"><button id="rankBtn" class="pin-btn">Check ranking</button><span id="trackStatus" class="muted small"></span></div>
     </section>
 
-    <!-- Results -->
+    <!-- Google (AI Overview + Gemini) -->
+    <section class="card tabpanel" data-tab="google">
+      <div class="tag">Google</div>
+      <h2>Your brand in Google's AI answers</h2>
+      <p class="muted">For each of your prompts, we search Google live through DataForSEO and show what its AI gives back — the answer, the sources it cites, and where you sit among them. Connect DataForSEO under <b>⚙️ Settings</b>.</p>
+
+      <div class="subtabs" id="googleSubtabs" role="tablist">
+        <button class="subtab active" data-subtab="overview" role="tab">AI Overview</button>
+        <button class="subtab" data-subtab="gemini" role="tab">Gemini</button>
+      </div>
+
+      <!-- AI Overview sub-panel -->
+      <div class="subpanel active" data-subtab="overview">
+        <div class="toolbar" style="margin-top:14px">
+          <button id="aiovGoBtn" class="pin-btn">Fetch AI Overviews</button>
+          <span id="aiovStatus" class="muted small"></span>
+        </div>
+        <div id="aiovOut" style="margin-top:14px"><p class="muted">No AI Overview check yet. Generate prompts first, then click <b>Fetch AI Overviews</b>.</p></div>
+      </div>
+
+      <!-- Gemini sub-panel -->
+      <div class="subpanel" data-subtab="gemini">
+        <div class="toolbar" style="margin-top:14px">
+          <button id="geminiGoBtn" class="pin-btn">Ask Gemini</button>
+          <span id="geminiStatus" class="muted small"></span>
+        </div>
+        <div id="geminiOut" style="margin-top:14px"><p class="muted">No Gemini check yet. Generate prompts first, then click <b>Ask Gemini</b>.</p></div>
+      </div>
+    </section>
+
+    <!-- ChatGPT -->
+    <section class="card tabpanel" data-tab="chatgpt">
+      <div class="tag">ChatGPT</div>
+      <h2>Your brand in ChatGPT answers</h2>
+      <p class="muted">We ask ChatGPT (with live web search) each of your prompts through DataForSEO, and show the answer, its sources, and whether you're named or cited. Connect DataForSEO under <b>⚙️ Settings</b>.</p>
+      <div class="toolbar" style="margin-top:14px">
+        <button id="gptGoBtn" class="pin-btn">Ask ChatGPT</button>
+        <span id="gptStatus" class="muted small"></span>
+      </div>
+      <div id="gptOut" style="margin-top:14px"><p class="muted">No ChatGPT check yet. Generate prompts first, then click <b>Ask ChatGPT</b>.</p></div>
+    </section>
+
+    <!-- Suggestion — graphical cross-engine comparison vs competitors (DataForSEO AI Optimization) -->
     <section id="scoreCard" class="card tabpanel" data-tab="results">
-      <div class="tag">Results</div>
-      <h2>Your ranking in AI answers</h2>
-      <div id="scoreOut"><p class="muted">No results yet. Run a ranking check from the <b>Prompts</b> tab, or load demo data from <b>Setup</b> to explore a full dashboard.</p></div>
+      <div class="tag">Suggestion</div>
+      <h2>You vs competitors across every AI assistant</h2>
+      <p class="muted">We ask <b>ChatGPT, Gemini, Claude &amp; Perplexity</b> your prompts live through DataForSEO's <b>AI Optimization</b> API, then chart how often each assistant <b>names</b> and <b>cites</b> you versus your competitors — engine by engine. Connect DataForSEO under <b>⚙️ Settings</b>, or load demo data to preview.</p>
+      <div class="toolbar">
+        <button id="runAllBtn" class="pin-btn">▶ Run all 4 AI engines</button>
+        <span id="runAllCost" class="muted small"></span>
+        <span id="runAllStatus" class="muted small"></span>
+      </div>
+      <div id="compareOut" style="margin-top:16px"><p class="muted">No comparison yet. Add competitors on the <b>Website</b> tab and prompts on the <b>Prompts</b> tab, then click <b>Run all 4 AI engines</b> — or load demo data from <b>⚙️ Settings</b>.</p></div>
     </section>
 
   </main>
 
 </div></div>
+
+<!-- Settings modal — all API keys & AI settings in one place -->
+<div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Settings">
+  <div class="modal-backdrop" id="settingsBackdrop"></div>
+  <div class="modal-card">
+    <div class="modal-head">
+      <h2>Settings</h2>
+      <button id="settingsClose" class="btn-x" aria-label="Close">✕</button>
+    </div>
+    <div class="modal-body">
+
+      <!-- Engines & demo data -->
+      <div class="setgroup">
+        <h3>Engines &amp; demo data</h3>
+        <p class="muted small">Scanning &amp; keywords work with no key. New here? <b>Load demo data</b> to explore a fully-populated dashboard instantly — no keys, no waiting.</p>
+        <div id="keyHint"></div>
+        <div class="toolbar" style="margin-top:4px"><button id="demoBtn" class="small">✨ Load demo data</button><span id="demoStatus" class="muted small"></span></div>
+        <label class="checkbox small" style="display:block;margin-top:8px"><input type="checkbox" id="preferFree" checked> Use free engines only</label>
+        <label class="checkbox small" style="display:block;margin-top:6px"><input type="checkbox" id="ghostToggle"> Include real web engines <span class="muted">(headless browser — ChatGPT &amp; Google AI, no API cost)</span></label>
+        <div id="ghostHint" class="hint hidden" style="margin-top:10px">
+          <b>Headless browser engines are best-effort.</b> They drive the real ChatGPT &amp; Google pages locally — no API cost, but they can need a one-time login or hit a CAPTCHA, and may break when those sites change. Run locally with <code>npm i playwright &amp;&amp; npx playwright install chromium</code>, and <code>GHOST_HEADLESS=0</code> for the first sign-in.
+        </div>
+      </div>
+
+      <!-- DataForSEO -->
+      <div class="setgroup">
+        <h3>DataForSEO <span class="muted small">— AI Overview, ChatGPT, Gemini &amp; Google rank</span></h3>
+        <div id="dfsConnBar" class="hint" style="margin:6px 0"></div>
+        <p class="muted small">Basic-auth <b>login + password</b> (not a single token). Held in server memory. Get them at <a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener">app.dataforseo.com/api-access</a>.</p>
+        <div class="row">
+          <div><label>Login <span class="muted">(account email)</span></label><input type="text" id="dfs_login" placeholder="you@example.com" autocomplete="off"></div>
+          <div><label>Password</label><input type="password" id="dfs_password" placeholder="••••••••" autocomplete="off"></div>
+        </div>
+        <div class="toolbar"><button id="saveDfsBtn" class="small">Save &amp; test</button><span id="dfsStatus" class="muted small"></span></div>
+      </div>
+
+      <!-- AI search settings -->
+      <div class="setgroup">
+        <h3>AI search settings <span class="muted small">— used by the Google &amp; ChatGPT tabs</span></h3>
+        <div class="row">
+          <div style="flex:1 1 180px"><label>Search location</label>
+            <select id="ai_location">
+              <option>United Kingdom</option><option>United States</option><option>India</option>
+              <option>Canada</option><option>Australia</option><option>United Arab Emirates</option><option>Singapore</option>
+            </select>
+          </div>
+          <div style="flex:0 1 120px"><label>Language</label>
+            <select id="ai_language">
+              <option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option>
+              <option value="de">German</option><option value="hi">Hindi</option>
+            </select>
+          </div>
+          <div style="flex:0 1 120px"><label>Device</label>
+            <select id="ai_device"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select>
+          </div>
+        </div>
+        <p class="muted small" style="margin:6px 0 2px">Models for the <b>Suggestion</b> tab (ChatGPT · Gemini · Claude · Perplexity) &amp; the Google / ChatGPT tabs. The app auto-picks a valid model your account supports — click <b>Load models my account supports</b> to see and choose the exact names (fixes "model not available" errors).</p>
+        <div class="toolbar" style="margin:4px 0 2px"><button id="loadModelsBtn" class="ghost small" type="button">Load models my account supports</button><span id="modelsStatus" class="muted small"></span></div>
+        <div class="row">
+          <div><label>ChatGPT model</label><input type="text" id="ai_gptModel" placeholder="gpt-4.1-mini" list="dl_gpt"><datalist id="dl_gpt"></datalist></div>
+          <div><label>Gemini model</label><input type="text" id="ai_geminiModel" placeholder="gemini-2.5-flash" list="dl_gemini"><datalist id="dl_gemini"></datalist></div>
+        </div>
+        <div class="row">
+          <div><label>Claude model</label><input type="text" id="ai_claudeModel" placeholder="claude-sonnet-4-5" list="dl_claude"><datalist id="dl_claude"></datalist></div>
+          <div><label>Perplexity model</label><input type="text" id="ai_perplexityModel" placeholder="sonar" list="dl_perplexity"><datalist id="dl_perplexity"></datalist></div>
+        </div>
+        <label class="checkbox small"><input type="checkbox" id="ai_webSearch" checked> Live web search for the LLM engines <span class="muted">(real sources/citations)</span></label>
+        <label class="checkbox small" style="display:block;margin-top:6px"><input type="checkbox" id="ai_screenshots" checked> Capture a real Google SERP screenshot per AI Overview <span class="muted">(slower, ~$0.004 per screenshot)</span></label>
+        <div class="toolbar"><button id="saveAiCfgBtn" class="small">Save AI settings</button><span id="aiCfgStatus" class="muted small"></span></div>
+      </div>
+
+      <!-- LLM provider keys -->
+      <div class="setgroup">
+        <h3>LLM provider keys <span class="muted small">— for the Prompts-tab tracker &amp; analysis</span></h3>
+        <p class="muted small">Saved in <b>this browser</b> and sent to the server (held in memory, never written to disk). Free Groq key: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.</p>
+        <div class="row">
+          <div><label>Groq API key <span class="muted">(free)</span></label><input type="password" id="key_groq" placeholder="gsk_…" autocomplete="off"></div>
+          <div><label>Gemini API key <span class="muted">(free · live web)</span></label><input type="password" id="key_gemini" placeholder="AIza…" autocomplete="off"></div>
+        </div>
+        <div class="row">
+          <div><label>OpenRouter API key <span class="muted">(all models)</span></label><input type="password" id="key_openrouter" placeholder="sk-or-…" autocomplete="off"></div>
+        </div>
+        <details style="margin-top:8px"><summary class="small" style="cursor:pointer;color:var(--ink-soft)">More: OpenAI, Anthropic, Perplexity</summary>
+          <div class="row">
+            <div><label>OpenAI</label><input type="password" id="key_openai" autocomplete="off"></div>
+            <div><label>Anthropic</label><input type="password" id="key_anthropic" autocomplete="off"></div>
+            <div><label>Perplexity</label><input type="password" id="key_perplexity" autocomplete="off"></div>
+          </div>
+        </details>
+        <div class="toolbar"><button id="saveKeysBtn">Save keys</button><button id="clearKeysBtn" class="ghost small">Clear saved</button><span id="keysStatus" class="muted small"></span></div>
+      </div>
+
+      <!-- Semrush -->
+      <div class="setgroup">
+        <h3>Semrush API key <span class="muted small">— keyword data &amp; competitor comparison</span></h3>
+        <div id="semConnBarModal" class="hint" style="margin:6px 0"></div>
+        <p class="muted small">A single v4 <b>Apikey</b> token (starts <code>semrtkn-pat-…</code>). Held in server memory. Create/permission it at <a href="https://www.semrush.com/accounts/api-keys/active" target="_blank" rel="noopener">semrush.com/accounts/api-keys</a>.</p>
+        <div class="row">
+          <div style="flex:1 1 320px"><label>API key</label><input type="password" id="sem_key" placeholder="semrtkn-pat-…" autocomplete="off"></div>
+        </div>
+        <div class="toolbar"><button id="saveSemBtn" class="small">Save &amp; test</button><span id="semStatus" class="muted small"></span></div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Lightbox for AI Overview screenshots -->
+<div id="shotLightbox" class="lightbox hidden"><img id="shotLightboxImg" alt="SERP screenshot"></div>
+
 <script src="app.js"></script>
 </body>
 </html>
