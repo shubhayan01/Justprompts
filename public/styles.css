@@ -380,6 +380,15 @@ code{background:var(--surface-2);border:1px solid var(--line);border-radius:5px;
 .hbar .val{text-align:right;font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink)}
 .hbar .tag-you{font-size:.6rem;font-weight:800;color:var(--on-accent);background:var(--accent);padding:1px 7px;border-radius:999px;margin-left:6px;vertical-align:1px}
 
+/* 100%-stacked outcome bars (cited / mentioned-only / absent, per engine) */
+.stacks{display:flex;flex-direction:column;gap:10px}
+.stkrow{display:grid;grid-template-columns:110px 1fr;gap:12px;align-items:center;font-size:.85rem}
+.stkrow .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:600}
+.stktrack{display:flex;height:18px;border-radius:7px;overflow:hidden;background:var(--surface-3);border:1px solid var(--line)}
+.stktrack .seg{height:100%;transition:width .3s ease}
+.stktrack .seg:first-child{border-top-left-radius:6px;border-bottom-left-radius:6px}
+.stktrack .seg:last-child{border-top-right-radius:6px;border-bottom-right-radius:6px}
+
 /* Comparison heatmap (brands × engines) */
 .heatwrap{overflow-x:auto;margin-top:4px}
 table.heat{width:100%;border-collapse:separate;border-spacing:3px;font-size:.84rem;border:none}

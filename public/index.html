@@ -3,259 +3,228 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>JustPrompt — GEO / AEO Visibility Tracker</title>
+<title>JustPrompt — AI Visibility</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231863dc'/%3E%3Ctext x='16' y='23' font-family='Inter,Arial' font-size='20' font-weight='800' fill='white' text-anchor='middle'%3EJ%3C/text%3E%3C/svg%3E">
+<meta name="theme-color" content="#0b1b33">
 <meta name="description" content="See how often AI assistants mention and cite your brand versus competitors.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="shell.css">
 </head>
 <body>
-<div class="frame"><div class="board">
 
-  <!-- Top bar -->
-  <header class="topbar">
-    <a class="brand" href="/">
-      <span class="logo">J</span>
-      <span class="bt"><strong>JustPrompt</strong><small>GEO / AEO visibility tracker</small></span>
-    </a>
-    <div class="spacer"></div>
-    <div id="engineStatus" class="engines"><span class="muted small">Checking engines…</span></div>
-    <button id="pdfBtn" class="gearbtn" title="Download the full project report as one PDF" aria-label="Download PDF report">⬇ <span class="gl">PDF report</span></button>
-    <button id="settingsBtn" class="gearbtn" title="API keys &amp; settings" aria-label="Settings">⚙️ <span class="gl">Settings</span></button>
-  </header>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.5 8.6 8.6 0 0 1-3.8-.9L3 21l1.9-5.7A8.4 8.4 0 0 1 4 11.5 8.4 8.4 0 0 1 12.5 3 8.4 8.4 0 0 1 21 11.5z"/></symbol>
+  <symbol id="i-rank" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M7 15l3-3 3 2 4-5"/></symbol>
+  <symbol id="i-track" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 6h13M8 12h13M8 18h13"/><circle cx="3.5" cy="6" r="1.2"/><circle cx="3.5" cy="12" r="1.2"/><circle cx="3.5" cy="18" r="1.2"/></symbol>
+  <symbol id="i-vs" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><rect x="3" y="3" width="7" height="8" rx="1.4"/><rect x="14" y="3" width="7" height="5" rx="1.4"/><rect x="14" y="11" width="7" height="10" rx="1.4"/><rect x="3" y="14" width="7" height="7" rx="1.4"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3M8 11l4 4 4-4M12 15V3"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-2.7 1.1V21a2 2 0 0 1-4 0v-.1A1.6 1.6 0 0 0 7 19.4l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0-1.1-2.7H3a2 2 0 0 1 0-4h.1A1.6 1.6 0 0 0 4.6 7l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3H9a1.6 1.6 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.6 1.6 0 0 0 2.7 1.1l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8V9a1.6 1.6 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.6 1.6 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 17l-5-5 5-5M18 17l-5-5 5-5"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+</defs></svg>
 
-  <main class="wrap">
+<div class="appshell" id="appshell">
 
-    <div class="pagehead">
-      <h1>Track your brand across AI answers</h1>
-      <p>Scan your site, turn its topics into the questions buyers actually ask AI assistants, then measure how often ChatGPT, Gemini &amp; Google's AI Overview name and cite you — versus your competitors.</p>
+  <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
+  <aside class="sidebar" id="sidebar">
+    <div class="side-top">
+      <a class="side-brand" href="#" data-nav="chat" title="JustPrompt">
+        <span class="logo">J</span>
+        <span class="bt"><strong>JustPrompt</strong><small>AI visibility</small></span>
+      </a>
+      <button class="side-collapse" id="sidebarToggle" title="Collapse sidebar" aria-label="Collapse sidebar"><svg class="ico"><use href="#i-collapse"/></svg></button>
     </div>
 
-    <!-- Tabs -->
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-      <button class="tab active" data-tab="website" role="tab">Website</button>
-      <button class="tab" data-tab="keywords" role="tab">Keywords</button>
-      <button class="tab" data-tab="ranks" role="tab">Google Rank</button>
-      <button class="tab" data-tab="prompts" role="tab">Prompts</button>
-      <button class="tab" data-tab="google" role="tab">Google</button>
-      <button class="tab" data-tab="chatgpt" role="tab">ChatGPT</button>
-      <button class="tab" data-tab="results" role="tab">Suggestion</button>
+    <button class="newchat" data-nav="chat" id="newChatBtn"><span class="ic"><svg class="ico"><use href="#i-plus"/></svg></span><span class="lb">New analysis</span></button>
+
+    <nav class="side-nav" aria-label="Sections">
+      <button class="navitem" data-nav="chat"><span class="ic"><svg class="ico"><use href="#i-chat"/></svg></span><span class="lb">Chat</span></button>
+      <button class="navitem" data-nav="keywords"><span class="ic"><svg class="ico"><use href="#i-rank"/></svg></span><span class="lb">Keyword ranking</span><span class="rdot"></span></button>
+      <button class="navitem" data-nav="prompts"><span class="ic"><svg class="ico"><use href="#i-track"/></svg></span><span class="lb">Prompt tracking</span><span class="rdot"></span></button>
+      <button class="navitem" data-nav="competitors"><span class="ic"><svg class="ico"><use href="#i-vs"/></svg></span><span class="lb">Competitor analysis</span><span class="rdot"></span></button>
+      <button class="navitem" data-nav="dashboard"><span class="ic"><svg class="ico"><use href="#i-dash"/></svg></span><span class="lb">Dashboard</span><span class="rdot"></span></button>
     </nav>
 
-    <!-- Website -->
-    <section class="card tabpanel active" data-tab="website" id="scanCard">
-      <div class="tag">Website</div>
-      <h2>Scan your website</h2>
-      <p class="muted">We crawl your pages to learn what you're about — no need to list keywords yourself.</p>
-      <div class="row">
-        <div style="flex:3 1 260px"><label>Website URL</label><input type="text" id="siteUrl" placeholder="justwords.co.uk"></div>
-        <div style="flex:1 1 90px"><label>Max pages</label><input type="number" id="maxPages" value="150" min="1" max="400"></div>
-      </div>
-      <details style="margin-top:10px" open>
-        <summary class="small" style="cursor:pointer;color:var(--accent);font-weight:700">Advanced: brand name, aliases, competitors</summary>
-        <div class="row">
-          <div><label>Brand name <span class="muted">(auto from URL if blank)</span></label><input type="text" id="brandName" placeholder="Justwords"></div>
-          <div><label>Aliases <span class="muted">(comma-separated)</span></label><input type="text" id="brandAliases" placeholder="Just Words, JW"></div>
-        </div>
-        <label>Competitors <span class="muted">(optional — we also auto-discover them)</span></label>
-        <div id="competitors"></div>
-        <button id="addCompBtn" class="ghost small" style="margin-top:8px">+ Add competitor</button>
-      </details>
-      <div class="toolbar">
-        <button id="scanBtn">Scan whole site</button>
-        <span id="scanStatus" class="muted small"></span>
-      </div>
-      <div id="recent" class="proj-list"></div>
-      <div id="scanOut"></div>
-    </section>
+    <div class="side-recent">
+      <div class="side-label"><span class="lb">Recent projects</span></div>
+      <div id="navRecent" class="recent-list"></div>
+    </div>
 
-    <!-- Keywords -->
-    <section id="kwCard" class="card tabpanel" data-tab="keywords">
-      <div class="tag">Keywords</div>
-      <h2>Keywords found <span id="kwCount" class="muted" style="font-weight:500"></span></h2>
-      <p class="muted">The topics your site ranks for, grouped by theme. These become the prompts in the next step.</p>
-      <div class="toolbar">
-        <button id="suggestBtn">Suggest prompts →</button>
-        <button id="refineBtn" class="ghost small">Refine &amp; cluster with AI</button>
-        <button id="copyKwBtn" class="ghost small">Copy all</button>
-        <span id="kwStatus" class="muted small"></span>
-      </div>
-      <div id="kwOut" style="max-height:360px;overflow:auto;margin-top:14px"></div>
-    </section>
+    <div class="side-foot">
+      <button class="footbtn" id="pdfBtn" title="Download the full project report as one PDF"><span class="ic"><svg class="ico"><use href="#i-download"/></svg></span><span class="lb">PDF report</span></button>
+      <button class="footbtn" id="settingsBtn" title="API keys &amp; settings"><span class="ic"><svg class="ico"><use href="#i-gear"/></svg></span><span class="lb">Settings</span></button>
+      <div id="engineStatus" class="side-engines"><span class="muted small">Checking engines…</span></div>
+    </div>
+  </aside>
 
-    <!-- Google Rank tracking (DataForSEO) -->
-    <section id="rankCard" class="card tabpanel" data-tab="ranks">
-      <div class="tag">Google Rank</div>
-      <h2>Google keyword rank tracking</h2>
-      <p class="muted">Where your site actually ranks on Google for your keywords — live positions, movement since last check, and which competitor outranks you. Powered by DataForSEO.</p>
+  <!-- ── Main area ───────────────────────────────────────────────────────── -->
+  <main class="mainarea" id="mainarea">
 
-      <div id="rankConnBar" class="hint" style="margin-top:4px"></div>
+    <div class="mainbar">
+      <button class="iconbtn only-mobile" id="sidebarOpen" aria-label="Open menu"><svg class="ico"><use href="#i-menu"/></svg></button>
+      <div class="crumb" id="crumb">New analysis</div>
+      <div class="spacer"></div>
+      <div class="brandchip" id="brandChip"></div>
+    </div>
 
-      <div class="row" style="margin-top:12px">
-        <div style="flex:1 1 200px"><label>Search location</label>
-          <select id="rankLocation">
-            <option>United Kingdom</option>
-            <option>United States</option>
-            <option>India</option>
-            <option>Canada</option>
-            <option>Australia</option>
-            <option>United Arab Emirates</option>
-            <option>Singapore</option>
-          </select>
-        </div>
-        <div style="flex:0 1 140px"><label>Language</label>
-          <select id="rankLanguage">
-            <option value="en">English</option>
-            <option value="es">Spanish</option>
-            <option value="fr">French</option>
-            <option value="de">German</option>
-            <option value="hi">Hindi</option>
-          </select>
+    <!-- CHAT VIEW -->
+    <section class="view active" id="view-chat">
+      <div class="chatwrap">
+        <div class="chatthread" id="chatThread"></div>
+        <div class="composer-dock">
+          <form class="composer" id="chatForm" autocomplete="off">
+            <textarea id="chatInput" rows="1" placeholder="Paste a website, add competitors, or type keywords…"></textarea>
+            <button type="submit" class="sendbtn" id="chatSend" aria-label="Send"><svg class="ico"><use href="#i-send"/></svg></button>
+          </form>
+          <div class="chips" id="quickChips">
+            <button class="qchip" data-chip="site"><svg class="ico"><use href="#i-search"/></svg>Scan my website</button>
+            <button class="qchip" data-chip="compare"><svg class="ico"><use href="#i-vs"/></svg>Compare vs competitors</button>
+            <button class="qchip" data-chip="keywords"><svg class="ico"><use href="#i-key"/></svg>Research keywords</button>
+            <button class="qchip" data-chip="demo"><svg class="ico"><use href="#i-sparkle"/></svg>Load demo data</button>
+          </div>
         </div>
       </div>
-
-      <label style="margin-top:12px;display:block">Keywords to track <span class="muted" id="rankKwCount"></span></label>
-      <p class="muted small" style="margin:2px 0 6px">One per line. These default to the keywords mined from your site — edit freely. Each keyword = 1 live Google SERP lookup via DataForSEO (from ~$0.002; deeper scans cost more). The exact spend is shown after each check.</p>
-      <textarea id="rankKeywords" rows="8" style="width:100%;font-family:inherit;font-size:14px;padding:10px;border-radius:10px" placeholder="content marketing agency&#10;seo services uk&#10;…"></textarea>
-
-      <div class="toolbar">
-        <button id="rankGoBtn" class="pin-btn">Check Google rankings</button>
-        <button id="saveRankCfgBtn" class="ghost small">Save keyword list</button>
-        <span id="rankStatus" class="muted small"></span>
-      </div>
-      <div id="rankOut" style="margin-top:16px"><p class="muted">No rank check yet. Set your keywords above and click <b>Check Google rankings</b> — or load demo data from <b>Setup</b> to preview the dashboard.</p></div>
-
-      <!-- Semrush: keyword data, organic rankings & domain comparison -->
-      <div class="hr" style="margin:22px 0 10px"></div>
-      <div class="tag">Semrush</div>
-      <h2 style="margin-top:6px">Keyword data &amp; competitor comparison</h2>
-      <p class="muted">Real search volume, keyword difficulty, CPC and intent for your keywords — plus your Google organic rankings and a side-by-side comparison with competitors. Add your Semrush key under <b>⚙️ Settings</b>. Cost-aware: results are cached and each run shows its unit cost before spending.</p>
-
-      <div id="semConnBar" class="hint" style="margin-top:4px"></div>
-
-      <div class="toolbar" style="margin-top:12px">
-        <button id="semKwBtn" class="pin-btn">Enrich keywords</button>
-        <button id="semRankBtn" class="ghost small">My organic rankings</button>
-        <button id="semCompBtn" class="ghost small">Compare vs competitors</button>
-        <span id="semActStatus" class="muted small"></span>
-      </div>
-      <div id="semOut" style="margin-top:14px"></div>
     </section>
 
-    <!-- Prompts -->
-    <section id="promptCard" class="card tabpanel" data-tab="prompts">
-      <div class="tag">Prompts</div>
-      <h2>Prompts to test <span id="promptCountBadge" class="count-badge"></span></h2>
-      <p class="muted">Real questions buyers ask AI assistants. We never mention your brand — so we can see whether you get named on your own. These same prompts drive the <b>Suggestion</b>, <b>Google</b> &amp; <b>ChatGPT</b> tabs. Add as many as you like — every change is saved automatically.</p>
-      <div class="toolbar">
-        <button id="addPromptBtn" class="pin-btn">+ Add prompt</button>
-        <button id="genPromptsBtn" class="ghost small">Regenerate</button>
-        <input type="number" id="promptCount" value="15" min="3" max="40" style="width:70px;flex:0 0 auto" aria-label="Number of prompts">
-        <button id="savePromptsBtn" class="ghost small">Save all</button>
-        <span id="promptStatus" class="muted small"></span>
+    <!-- KEYWORD RANKING VIEW -->
+    <section class="view" id="view-keywords">
+      <div class="viewhead">
+        <h1>Keyword ranking</h1>
+        <p class="muted">Where your site actually ranks on Google for your keywords — live positions, movement, and which competitor outranks you. Powered by DataForSEO &amp; Semrush.</p>
       </div>
-      <div id="promptCostHint" class="hint" style="margin-top:12px"></div>
-      <div id="promptOut" style="margin-top:14px"></div>
+      <div class="panel" id="rankCard">
+        <div id="rankConnBar" class="hint"></div>
+        <div class="row" style="margin-top:12px">
+          <div style="flex:1 1 200px"><label>Search location</label>
+            <select id="rankLocation">
+              <option>United Kingdom</option><option>United States</option><option>India</option>
+              <option>Canada</option><option>Australia</option><option>United Arab Emirates</option><option>Singapore</option>
+            </select>
+          </div>
+          <div style="flex:0 1 140px"><label>Language</label>
+            <select id="rankLanguage">
+              <option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option>
+              <option value="de">German</option><option value="hi">Hindi</option>
+            </select>
+          </div>
+        </div>
+        <label style="margin-top:12px;display:block">Keywords to track <span class="muted" id="rankKwCount"></span></label>
+        <textarea id="rankKeywords" rows="6" placeholder="content marketing agency&#10;seo services uk&#10;…"></textarea>
+        <div class="toolbar">
+          <button id="rankGoBtn" class="pin-btn">Check Google rankings</button>
+          <button id="saveRankCfgBtn" class="ghost small">Save keyword list</button>
+          <span id="rankStatus" class="muted small"></span>
+        </div>
+        <div id="rankOut" style="margin-top:16px"><p class="muted">No rank check yet. Set your keywords above and click <b>Check Google rankings</b> — or load demo data from <b>Settings</b>.</p></div>
+
+        <div class="hr" style="margin:22px 0 10px"></div>
+        <h2 style="margin-top:6px">Keyword data &amp; competitor comparison <span class="muted small">— Semrush</span></h2>
+        <div id="semConnBar" class="hint" style="margin-top:4px"></div>
+        <div class="toolbar" style="margin-top:12px">
+          <button id="semKwBtn" class="pin-btn">Enrich keywords</button>
+          <button id="semRankBtn" class="ghost small">My organic rankings</button>
+          <button id="semCompBtn" class="ghost small">Compare vs competitors</button>
+          <span id="semActStatus" class="muted small"></span>
+        </div>
+        <div id="semOut" style="margin-top:14px"></div>
+      </div>
     </section>
 
-    <!-- Google (AI Overview + Gemini) -->
-    <section class="card tabpanel" data-tab="google">
-      <div class="tag">Google</div>
-      <h2>Your brand in Google's AI answers</h2>
-      <p class="muted">For each of your prompts, we search Google live through DataForSEO and show what its AI gives back — the answer, the sources it cites, and where you sit among them. Connect DataForSEO under <b>⚙️ Settings</b>.</p>
-
-      <div class="subtabs" id="googleSubtabs" role="tablist">
-        <button class="subtab active" data-subtab="overview" role="tab">AI Overview</button>
-        <button class="subtab" data-subtab="gemini" role="tab">Gemini</button>
+    <!-- PROMPT TRACKING VIEW (detailed per-engine review) -->
+    <section class="view" id="view-prompts">
+      <div class="viewhead">
+        <h1>Prompt tracking</h1>
+        <p class="muted">Every prompt, every assistant — the answer, the sources it cites, and whether you were named. Toggle an engine, search, and sort.</p>
       </div>
-
-      <!-- AI Overview sub-panel -->
-      <div class="subpanel active" data-subtab="overview">
-        <div class="toolbar" style="margin-top:14px">
-          <button id="aiovGoBtn" class="pin-btn">Fetch AI Overviews</button>
+      <div class="panel">
+        <div class="toolbar" style="margin-top:0">
+          <button id="runAllBtn" class="pin-btn">▶ Run all AI engines</button>
+          <button id="aiovGoBtn" class="ghost small">AI Overview</button>
+          <button id="gptGoBtn" class="ghost small">ChatGPT</button>
+          <button id="geminiGoBtn" class="ghost small">Gemini</button>
+          <span id="runAllStatus" class="muted small"></span>
           <span id="aiovStatus" class="muted small"></span>
-        </div>
-        <div id="aiovOut" style="margin-top:14px"><p class="muted">No AI Overview check yet. Generate prompts first, then click <b>Fetch AI Overviews</b>.</p></div>
-      </div>
-
-      <!-- Gemini sub-panel -->
-      <div class="subpanel" data-subtab="gemini">
-        <div class="toolbar" style="margin-top:14px">
-          <button id="geminiGoBtn" class="pin-btn">Ask Gemini</button>
+          <span id="gptStatus" class="muted small"></span>
           <span id="geminiStatus" class="muted small"></span>
+          <span id="runAllCost" class="muted small"></span>
         </div>
-        <div id="geminiOut" style="margin-top:14px"><p class="muted">No Gemini check yet. Generate prompts first, then click <b>Ask Gemini</b>.</p></div>
+        <div id="detailHost" style="margin-top:16px"></div>
       </div>
     </section>
 
-    <!-- ChatGPT -->
-    <section class="card tabpanel" data-tab="chatgpt">
-      <div class="tag">ChatGPT</div>
-      <h2>Your brand in ChatGPT answers</h2>
-      <p class="muted">We ask ChatGPT (with live web search) each of your prompts through DataForSEO, and show the answer, its sources, and whether you're named or cited. Connect DataForSEO under <b>⚙️ Settings</b>.</p>
-      <div class="toolbar" style="margin-top:14px">
-        <button id="gptGoBtn" class="pin-btn">Ask ChatGPT</button>
-        <span id="gptStatus" class="muted small"></span>
+    <!-- COMPETITOR ANALYSIS VIEW -->
+    <section class="view" id="view-competitors">
+      <div class="viewhead">
+        <h1>Competitor analysis</h1>
+        <p class="muted">You vs your competitors across every AI assistant — share of voice, mentions and citations, engine by engine.</p>
       </div>
-      <div id="gptOut" style="margin-top:14px"><p class="muted">No ChatGPT check yet. Generate prompts first, then click <b>Ask ChatGPT</b>.</p></div>
+      <div class="panel"><div id="compareOut"><p class="muted">No comparison yet. Run the engines from <b>Prompt tracking</b> — or load demo data from <b>Settings</b>.</p></div></div>
     </section>
 
-    <!-- Suggestion — graphical cross-engine comparison vs competitors (DataForSEO AI Optimization) -->
-    <section id="scoreCard" class="card tabpanel" data-tab="results">
-      <div class="tag">Suggestion</div>
-      <h2>You vs competitors across every AI assistant</h2>
-      <p class="muted">We ask <b>ChatGPT, Gemini, Claude &amp; Perplexity</b> your prompts live through DataForSEO's <b>AI Optimization</b> API, then chart how often each assistant <b>names</b> and <b>cites</b> you versus your competitors — engine by engine. Connect DataForSEO under <b>⚙️ Settings</b>, or load demo data to preview.</p>
-      <div class="toolbar">
-        <button id="runAllBtn" class="pin-btn">▶ Run all 4 AI engines</button>
-        <span id="runAllCost" class="muted small"></span>
-        <span id="runAllStatus" class="muted small"></span>
+    <!-- DASHBOARD VIEW -->
+    <section class="view" id="view-dashboard">
+      <div class="viewhead">
+        <h1>Dashboard</h1>
+        <p class="muted">Your AI visibility at a glance — how every assistant and Google see you right now, and how it trends over time.</p>
       </div>
-      <div id="compareOut" style="margin-top:16px"><p class="muted">No comparison yet. Add competitors on the <b>Website</b> tab and prompts on the <b>Prompts</b> tab, then click <b>Run all 4 AI engines</b> — or load demo data from <b>⚙️ Settings</b>.</p></div>
+      <div class="panel"><div id="overviewOut"><p class="muted">No data yet. Run the AI engines, or load demo data from <b>Settings</b>.</p></div></div>
     </section>
 
   </main>
+</div>
 
-</div></div>
+<div class="side-scrim" id="sideScrim"></div>
 
-<!-- Settings modal — all API keys & AI settings in one place -->
+<!-- Detailed report overlay -->
+<div id="detailOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Detailed report">
+  <div class="overlay-head">
+    <div><b id="detailTitle">Detailed report</b><div class="muted small" id="detailSub"></div></div>
+    <button id="detailClose" class="btn-x" aria-label="Close">✕ Close</button>
+  </div>
+  <div class="overlay-body" id="detailBody"></div>
+</div>
+
+<!-- Settings modal -->
 <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Settings">
   <div class="modal-backdrop" id="settingsBackdrop"></div>
   <div class="modal-card">
-    <div class="modal-head">
-      <h2>Settings</h2>
-      <button id="settingsClose" class="btn-x" aria-label="Close">✕</button>
-    </div>
+    <div class="modal-head"><h2>Settings</h2><button id="settingsClose" class="btn-x" aria-label="Close">✕</button></div>
     <div class="modal-body">
 
-      <!-- Engines & demo data -->
       <div class="setgroup">
         <h3>Engines &amp; demo data</h3>
-        <p class="muted small">Scanning &amp; keywords work with no key. New here? <b>Load demo data</b> to explore a fully-populated dashboard instantly — no keys, no waiting.</p>
+        <p class="muted small">Scanning &amp; keywords work with no key. New here? <b>Load demo data</b> to explore a fully-populated dashboard instantly.</p>
         <div id="keyHint"></div>
         <div class="toolbar" style="margin-top:4px"><button id="demoBtn" class="small">✨ Load demo data</button><span id="demoStatus" class="muted small"></span></div>
         <label class="checkbox small" style="display:block;margin-top:8px"><input type="checkbox" id="preferFree" checked> Use free engines only</label>
-        <label class="checkbox small" style="display:block;margin-top:6px"><input type="checkbox" id="ghostToggle"> Include real web engines <span class="muted">(headless browser — ChatGPT &amp; Google AI, no API cost)</span></label>
+        <label class="checkbox small" style="display:block;margin-top:6px"><input type="checkbox" id="ghostToggle"> Include real web engines <span class="muted">(headless browser — no API cost)</span></label>
         <div id="ghostHint" class="hint hidden" style="margin-top:10px">
-          <b>Headless browser engines are best-effort.</b> They drive the real ChatGPT &amp; Google pages locally — no API cost, but they can need a one-time login or hit a CAPTCHA, and may break when those sites change. Run locally with <code>npm i playwright &amp;&amp; npx playwright install chromium</code>, and <code>GHOST_HEADLESS=0</code> for the first sign-in.
+          <b>Headless browser engines are best-effort.</b> Run locally with <code>npm i playwright &amp;&amp; npx playwright install chromium</code>, and <code>GHOST_HEADLESS=0</code> for the first sign-in.
         </div>
       </div>
 
-      <!-- DataForSEO -->
       <div class="setgroup">
         <h3>DataForSEO <span class="muted small">— AI Overview, ChatGPT, Gemini &amp; Google rank</span></h3>
         <div id="dfsConnBar" class="hint" style="margin:6px 0"></div>
-        <p class="muted small">Basic-auth <b>login + password</b> (not a single token). Held in server memory. Get them at <a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener">app.dataforseo.com/api-access</a>.</p>
+        <p class="muted small">Basic-auth <b>login + password</b>. Get them at <a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener">app.dataforseo.com/api-access</a>.</p>
         <div class="row">
-          <div><label>Login <span class="muted">(account email)</span></label><input type="text" id="dfs_login" placeholder="you@example.com" autocomplete="off"></div>
+          <div><label>Login</label><input type="text" id="dfs_login" placeholder="you@example.com" autocomplete="off"></div>
           <div><label>Password</label><input type="password" id="dfs_password" placeholder="••••••••" autocomplete="off"></div>
         </div>
         <div class="toolbar"><button id="saveDfsBtn" class="small">Save &amp; test</button><span id="dfsStatus" class="muted small"></span></div>
       </div>
 
-      <!-- AI search settings -->
       <div class="setgroup">
-        <h3>AI search settings <span class="muted small">— used by the Google &amp; ChatGPT tabs</span></h3>
+        <h3>AI search settings</h3>
         <div class="row">
           <div style="flex:1 1 180px"><label>Search location</label>
             <select id="ai_location">
@@ -273,31 +242,29 @@
             <select id="ai_device"><option value="desktop">Desktop</option><option value="mobile">Mobile</option></select>
           </div>
         </div>
-        <p class="muted small" style="margin:6px 0 2px">Models for the <b>Suggestion</b> tab (ChatGPT · Gemini · Claude · Perplexity) &amp; the Google / ChatGPT tabs. The app auto-picks a valid model your account supports — click <b>Load models my account supports</b> to see and choose the exact names (fixes "model not available" errors).</p>
         <div class="toolbar" style="margin:4px 0 2px"><button id="loadModelsBtn" class="ghost small" type="button">Load models my account supports</button><span id="modelsStatus" class="muted small"></span></div>
         <div class="row">
-          <div><label>ChatGPT model</label><input type="text" id="ai_gptModel" placeholder="gpt-4.1-mini" list="dl_gpt"><datalist id="dl_gpt"></datalist></div>
+          <div><label>ChatGPT model</label><input type="text" id="ai_gptModel" placeholder="gpt-4.1" list="dl_gpt"><datalist id="dl_gpt"></datalist></div>
           <div><label>Gemini model</label><input type="text" id="ai_geminiModel" placeholder="gemini-2.5-flash" list="dl_gemini"><datalist id="dl_gemini"></datalist></div>
         </div>
         <div class="row">
           <div><label>Claude model</label><input type="text" id="ai_claudeModel" placeholder="claude-sonnet-4-5" list="dl_claude"><datalist id="dl_claude"></datalist></div>
           <div><label>Perplexity model</label><input type="text" id="ai_perplexityModel" placeholder="sonar" list="dl_perplexity"><datalist id="dl_perplexity"></datalist></div>
         </div>
-        <label class="checkbox small"><input type="checkbox" id="ai_webSearch" checked> Live web search for the LLM engines <span class="muted">(real sources/citations)</span></label>
-        <label class="checkbox small" style="display:block;margin-top:6px"><input type="checkbox" id="ai_screenshots" checked> Capture a real Google SERP screenshot per AI Overview <span class="muted">(slower, ~$0.004 per screenshot)</span></label>
+        <label class="checkbox small"><input type="checkbox" id="ai_webSearch" checked> Live web search for the LLM engines</label>
+        <label class="checkbox small" style="display:block;margin-top:6px"><input type="checkbox" id="ai_screenshots" checked> Capture a real Google SERP screenshot per AI Overview</label>
         <div class="toolbar"><button id="saveAiCfgBtn" class="small">Save AI settings</button><span id="aiCfgStatus" class="muted small"></span></div>
       </div>
 
-      <!-- LLM provider keys -->
       <div class="setgroup">
-        <h3>LLM provider keys <span class="muted small">— for the Prompts-tab tracker &amp; analysis</span></h3>
-        <p class="muted small">Saved in <b>this browser</b> and sent to the server (held in memory, never written to disk). Free Groq key: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.</p>
+        <h3>LLM provider keys <span class="muted small">— analysis &amp; prompt generation</span></h3>
+        <p class="muted small">Saved in <b>this browser</b> and sent to the server (memory only). Free Groq key: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.</p>
         <div class="row">
           <div><label>Groq API key <span class="muted">(free)</span></label><input type="password" id="key_groq" placeholder="gsk_…" autocomplete="off"></div>
           <div><label>Gemini API key <span class="muted">(free · live web)</span></label><input type="password" id="key_gemini" placeholder="AIza…" autocomplete="off"></div>
         </div>
         <div class="row">
-          <div><label>OpenRouter API key <span class="muted">(all models)</span></label><input type="password" id="key_openrouter" placeholder="sk-or-…" autocomplete="off"></div>
+          <div><label>OpenRouter API key</label><input type="password" id="key_openrouter" placeholder="sk-or-…" autocomplete="off"></div>
         </div>
         <details style="margin-top:8px"><summary class="small" style="cursor:pointer;color:var(--ink-soft)">More: OpenAI, Anthropic, Perplexity</summary>
           <div class="row">
@@ -309,20 +276,22 @@
         <div class="toolbar"><button id="saveKeysBtn">Save keys</button><button id="clearKeysBtn" class="ghost small">Clear saved</button><span id="keysStatus" class="muted small"></span></div>
       </div>
 
-      <!-- Semrush -->
       <div class="setgroup">
-        <h3>Semrush API key <span class="muted small">— keyword data &amp; competitor comparison</span></h3>
+        <h3>Semrush API key</h3>
         <div id="semConnBarModal" class="hint" style="margin:6px 0"></div>
-        <p class="muted small">A single v4 <b>Apikey</b> token (starts <code>semrtkn-pat-…</code>). Held in server memory. Create/permission it at <a href="https://www.semrush.com/accounts/api-keys/active" target="_blank" rel="noopener">semrush.com/accounts/api-keys</a>.</p>
-        <div class="row">
-          <div style="flex:1 1 320px"><label>API key</label><input type="password" id="sem_key" placeholder="semrtkn-pat-…" autocomplete="off"></div>
-        </div>
+        <p class="muted small">A single v4 <b>Apikey</b> token (starts <code>semrtkn-pat-…</code>). <a href="https://www.semrush.com/accounts/api-keys/active" target="_blank" rel="noopener">semrush.com/accounts/api-keys</a>.</p>
+        <div class="row"><div style="flex:1 1 320px"><label>API key</label><input type="password" id="sem_key" placeholder="semrtkn-pat-…" autocomplete="off"></div></div>
         <div class="toolbar"><button id="saveSemBtn" class="small">Save &amp; test</button><span id="semStatus" class="muted small"></span></div>
       </div>
 
     </div>
   </div>
 </div>
+
+<!-- Hidden engine output sinks (kept so the streaming render helpers never null-error) -->
+<div id="aiovOut" class="hidden"></div>
+<div id="gptOut" class="hidden"></div>
+<div id="geminiOut" class="hidden"></div>
 
 <!-- Lightbox for AI Overview screenshots -->
 <div id="shotLightbox" class="lightbox hidden"><img id="shotLightboxImg" alt="SERP screenshot"></div>

@@ -243,9 +243,13 @@ export function buildDemoProject() {
     prompts,
     runs: [],
     snapshots: [],
+    aiSnapshots: [],
     createdAt: new Date(now).toISOString(),
     updatedAt: new Date(now).toISOString(),
   };
+
+  // Map demo engine ids → the snapshot/segment keys the dashboard charts use.
+  const ENG_KEY = { chatgpt: 'chat_gpt', gemini: 'gemini', claude: 'claude', perplexity: 'perplexity' };
 
   // 8 weeks of history; visibility improves ~3.5% per week.
   for (let week = 8; week >= 1; week--) {
@@ -253,6 +257,19 @@ export function buildDemoProject() {
     const runs = weekRuns(rng, prompts, entities, growth);
     const ts = new Date(now - (week - 1) * 7 * 86400000).toISOString();
     for (const r of runs) r.ts = ts;
+    // Per-engine AI-visibility point for this week (first attempt mirrors demoLlmFor).
+    for (const eng of ENGINES) {
+      const rows = runs.filter((r) => r.engineId === eng.id && r.attempt === 1);
+      const answered = rows.length;
+      const mentioned = rows.filter((r) => r.brand.mentioned).length;
+      const cited = rows.filter((r) => r.brand.cited).length;
+      project.aiSnapshots.push({
+        ts, engine: ENG_KEY[eng.id] || eng.id,
+        mentionRate: answered ? Math.round((mentioned / answered) * 100) : 0,
+        citationRate: answered ? Math.round((cited / answered) * 100) : 0,
+        answered,
+      });
+    }
     const summary = computeScore(project, runs);
     summary.ts = ts;
     project.snapshots.push({

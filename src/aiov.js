@@ -91,6 +91,54 @@ function hostOf(s) {
 }
 const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+// Strip zero-width/joiner characters and fold accents, so "Café" matches "Cafe"
+// and invisible characters a model slips into its answer never block a match.
+function normText(s) {
+  return String(s || '')
+    .replace(/[​-‏⁠﻿­]/g, '')
+    .normalize('NFKD').replace(/[̀-ͯ]/g, '');
+}
+
+// The core label of a domain (acmecrm.com → "acmecrm"), used as an implicit
+// brand/competitor alias so a bare domain or run-together name still matches.
+function domainLabel(domain) {
+  const d = hostOf(domain) || String(domain || '');
+  const first = d.split('.')[0] || '';
+  return /^[a-z0-9]{2,}$/i.test(first) ? first : '';
+}
+
+// A matcher for one brand/competitor name that is forgiving about how a model
+// writes it: tokens may be separated by spaces, hyphens, underscores or nothing
+// ("Acme CRM" ~ "acme-crm" ~ "AcmeCRM"), case folded, with unicode-aware word
+// boundaries (so "Acme CRM's" and "(Acme CRM)" still match, "Acmerican" does not).
+function nameRegex(name) {
+  const tokens = normText(name).trim().split(/[\s\-_]+/).filter(Boolean).map(esc);
+  if (!tokens.length) return null;
+  try {
+    return new RegExp(`(?<![\\p{L}\\p{N}])${tokens.join('[\\s\\-_]*')}(?![\\p{L}\\p{N}])`, 'iu');
+  } catch {
+    // Older engines without lookbehind/\p{} — fall back to a plain word boundary.
+    return new RegExp(`\\b${tokens.join('[\\s\\-_]*')}\\b`, 'i');
+  }
+}
+
+// Build a de-duplicated set of matchers from a list of names (+ optional domains).
+function buildNameMatchers(names, domains = []) {
+  const seen = new Set();
+  const regs = [];
+  const add = (n) => {
+    if (!n) return;
+    const key = normText(n).toLowerCase().replace(/[\s\-_]+/g, '');
+    if (key.length < 2 || seen.has(key)) return;
+    seen.add(key);
+    const r = nameRegex(n);
+    if (r) regs.push(r);
+  };
+  (names || []).forEach(add);
+  (domains || []).forEach((d) => add(domainLabel(d)));
+  return regs;
+}
+
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Safari/537.36';
 
 // Google wraps AI-Overview source links as redirects. Two shapes:
@@ -167,13 +215,12 @@ function domainMatches(resultDomain, target) {
   return resultDomain === target || resultDomain.endsWith('.' + target) || target.endsWith('.' + resultDomain);
 }
 
-// Does any brand name / alias appear as a whole word in the text?
-function textMentions(text, names) {
-  const hay = text || '';
-  for (const name of (names || []).filter(Boolean)) {
-    if (new RegExp(`\\b${esc(name)}\\b`, 'i').test(hay)) return true;
-  }
-  return false;
+// Does any brand name / alias / domain label appear in the text? Forgiving about
+// separators, case and accents (see nameRegex). `domains` add the domain core as
+// an implicit alias ("acmecrm.com" also matches a bare "AcmeCRM" in prose).
+function textMentions(text, names, domains = []) {
+  const hay = normText(text);
+  return buildNameMatchers(names, domains).some((r) => r.test(hay));
 }
 
 // Tag each source with whether it's the brand or a competitor.
@@ -298,7 +345,7 @@ async function aiOverviewOne(prompt, opts) {
   let refs = await resolveSources(collectAoReferences(ao));
   let sources = tagSources(refs, brandDomain, competitors).map((s, i) => ({ rank: i + 1, ...s }));
   const citedIdx = sources.findIndex((s) => s.isBrand);
-  const mentioned = textMentions(answer, brandNames) || citedIdx >= 0;
+  const mentioned = textMentions(answer, brandNames, [brandDomain]) || citedIdx >= 0;
 
   return {
     present: true,
@@ -370,7 +417,7 @@ const LLM_PATH = {
   perplexity: '/v3/ai_optimization/perplexity/llm_responses/live',
 };
 export const DEFAULT_LLM_MODEL = {
-  chat_gpt: 'gpt-4.1-mini',
+  chat_gpt: 'gpt-4.1',
   gemini: 'gemini-2.5-flash',
   claude: 'claude-sonnet-4-5',
   perplexity: 'sonar',
@@ -442,7 +489,7 @@ async function llmOne(platform, prompt, opts) {
   const answer = llmAnswerText(r);
   const sources = tagSources(await resolveSources(llmSources(r)), brandDomain, competitors).map((s, i) => ({ rank: i + 1, ...s }));
   const citedIdx = sources.findIndex((s) => s.isBrand);
-  const mentioned = textMentions(answer, brandNames) || citedIdx >= 0;
+  const mentioned = textMentions(answer, brandNames, [brandDomain]) || citedIdx >= 0;
 
   // Per-entity (you + each competitor) mention/citation, for the comparison view.
   const entities = [{
@@ -454,7 +501,7 @@ async function llmOne(platform, prompt, opts) {
     const srcIdx = sources.findIndex((s) => s.isCompetitor && s.competitorName === c.name);
     entities.push({
       name: c.name, isBrand: false,
-      mentioned: textMentions(answer, [c.name]) || srcIdx >= 0,
+      mentioned: textMentions(answer, [c.name], [c.domain]) || srcIdx >= 0,
       cited: srcIdx >= 0, sourceRank: srcIdx >= 0 ? srcIdx + 1 : null,
     });
   }
@@ -542,7 +589,7 @@ export async function trackAiOverview({ project, prompts, config, onProgress, on
 // available — so Gemini/Claude work without the user hand-editing model strings.
 const MODEL_CACHE = {};
 const MODEL_PREF = {
-  chat_gpt: ['gpt-4.1-mini', 'gpt-4o-mini', 'gpt-5-mini', 'gpt-4o'],
+  chat_gpt: ['gpt-4.1', 'gpt-4o', 'gpt-5', 'gpt-5-mini', 'gpt-4.1-mini', 'gpt-4o-mini'],
   gemini: ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-flash-lite'],
   claude: ['claude-sonnet-4-5', 'claude-haiku-4-5', 'claude-sonnet-5', 'claude-opus-4-5'],
   perplexity: ['sonar', 'sonar-pro', 'sonar-reasoning-pro'],

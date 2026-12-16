@@ -45,6 +45,23 @@ const ok = (res, data) => res.json({ ok: true, ...data });
 const fail = (res, code, msg) => res.status(code).json({ ok: false, error: msg });
 const wrap = (fn) => (req, res) => fn(req, res).catch((e) => fail(res, 500, e.message));
 
+// Append one point to a project's AI-visibility history, so the Overview tab can
+// chart how each engine's mention/citation rate moves over repeated runs. Engine
+// is 'chat_gpt' | 'gemini' | 'claude' | 'perplexity' | 'ai_overview'.
+function pushAiSnapshot(p, engine, results) {
+  const s = results?.summary;
+  if (!s) return;
+  p.aiSnapshots = p.aiSnapshots || [];
+  p.aiSnapshots.push({
+    ts: results.ts || new Date().toISOString(),
+    engine,
+    mentionRate: s.mentionRate ?? 0,
+    citationRate: s.citationRate ?? 0,
+    answered: s.answered ?? s.present ?? 0,
+  });
+  if (p.aiSnapshots.length > 500) p.aiSnapshots = p.aiSnapshots.slice(-500);
+}
+
 // ── Status ───────────────────────────────────────────────────────────────────
 app.get('/api/health', wrap(async (req, res) => {
   const preferFree = req.query.preferFree !== 'false';
@@ -244,13 +261,21 @@ app.post('/api/projects/:id/keywords/refine', wrap(async (req, res) => {
 app.post('/api/projects/:id/prompts/generate', wrap(async (req, res) => {
   const project = await store.getProject(req.params.id);
   if (!project) return fail(res, 404, 'not found');
-  const kws = (project.keywords && project.keywords.length
-    ? project.keywords
-    : (project.rawKeywords || []).slice(0, 40).map((k) => ({ phrase: k.phrase, intent: 'informational' })));
+  // Prefer an explicit keyword selection sent from the UI (e.g. the keywords the
+  // user picked from the clusters); fall back to the project's mined keywords.
+  const picked = Array.isArray(req.body?.keywords)
+    ? req.body.keywords
+        .map((k) => (typeof k === 'string' ? { phrase: k, intent: 'informational' } : k))
+        .filter((k) => k && k.phrase)
+    : [];
+  const kws = picked.length ? picked
+    : (project.keywords && project.keywords.length
+      ? project.keywords
+      : (project.rawKeywords || []).slice(0, 40).map((k) => ({ phrase: k.phrase, intent: 'informational' })));
   const out = await generatePrompts({
     brandName: project.brandName,
     keywords: kws,
-    themes: project.themes || [],
+    themes: Array.isArray(req.body?.themes) && req.body.themes.length ? req.body.themes : (project.themes || []),
     count: Number(req.body?.count) || 15,
   });
   await store.mutate(project.id, (p) => { p.prompts = out.prompts; });
@@ -484,6 +509,8 @@ app.get('/api/projects/:id/ai', wrap(async (req, res) => {
     gemini: project.geminiResults || null,
     claude: project.claudeResults || null,
     perplexity: project.perplexityResults || null,
+    aiSnapshots: project.aiSnapshots || [],
+    rankResults: project.rankResults || null,
     promptCount: (project.prompts || []).length,
   });
 }));
@@ -547,7 +574,7 @@ app.get('/api/projects/:id/ai/overview/track', async (req, res) => {
       onScreenshot: (promptId, url) => send('screenshot', { promptId, url }),
       onPhase: (phase) => send('phase', { phase }),
     });
-    await store.mutate(project.id, (p) => { p.aiovResults = results; });
+    await store.mutate(project.id, (p) => { p.aiovResults = results; pushAiSnapshot(p, 'ai_overview', results); });
     send('done', { results });
   } catch (e) { send('error', { error: e.message }); }
   clearInterval(heartbeat);
@@ -585,6 +612,7 @@ app.get('/api/projects/:id/ai/llm/track', async (req, res) => {
       else if (platform === 'claude') p.claudeResults = results;
       else if (platform === 'perplexity') p.perplexityResults = results;
       else p.gptResults = results;
+      pushAiSnapshot(p, platform, results);
     });
     send('done', { results });
   } catch (e) { send('error', { error: e.message }); }
