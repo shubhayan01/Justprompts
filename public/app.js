@@ -13,9 +13,10 @@ const domOf = (u) => { try { return new URL(/^https?:/.test(u) ? u : 'https://' 
 
 const state = {
   projects: [], project: null, health: null,
-  view: 'chat', sidebarCollapsed: false,
-  flow: null, pick: null, extraClusters: [],
+  view: 'chat', dashSection: 'overview', sidebarCollapsed: false,
+  flow: null, pick: null, extraClusters: [], setup: null,
   reportCardEl: null, detailUI: { engine: 'all', q: '', sort: 'relevance' },
+  detailMode: 'answers', compareUI: { rival: null },
 };
 
 const aiState = { configured: false, config: null };
@@ -301,7 +302,7 @@ function renderOverview(el) {
 /* ── AI tracking (streaming) ─────────────────────────────────────────────────── */
 function aiGuard(statusSel) {
   if (!state.project) { if (statusSel) $(statusSel).innerHTML = '<span class="no">Scan a website &amp; generate prompts first.</span>'; return false; }
-  if (!aiState.configured) { if (statusSel) $(statusSel).innerHTML = '<span class="no">Connect DataForSEO (⚙️ Settings).</span>'; openSettings(); return false; }
+  if (!aiState.configured) { if (statusSel) $(statusSel).innerHTML = '<span class="no">AI engines aren\'t enabled on this workspace. Load demo data from Settings to explore.</span>'; return false; }
   if (!state.project.prompts?.length) { if (statusSel) $(statusSel).innerHTML = '<span class="no">Generate prompts first.</span>'; return false; }
   return true;
 }
@@ -390,8 +391,9 @@ async function loadModels() {
 /* ── Google rank tracking + Semrush ──────────────────────────────────────────── */
 function renderDfsBanner(d) {
   rankState.configured = d.configured; aiState.configured = aiState.configured || d.configured;
-  const html = d.configured ? `<b>✓ DataForSEO connected</b> <span class="muted">(${esc(d.login || 'account')}, ${d.source})</span> — live checks ready.` : `<b>Connect DataForSEO to run live checks.</b> Add your login &amp; password in <button class="linkbtn" onclick="openSettings()">⚙️ Settings</button>.`;
-  for (const id of ['#rankConnBar', '#dfsConnBar']) { const bar = $(id); if (bar) { bar.className = 'hint'; bar.innerHTML = html; } }
+  // DataForSEO is managed by Justwords (server-side env) — never ask the user for credentials.
+  const html = d.configured ? `<b>✓ AI visibility engines ready.</b> <span class="muted">Managed by Justwords.</span>` : `<b>AI visibility engines aren't enabled on this workspace yet.</b> <span class="muted">Contact Justwords, or load demo data from Settings to explore.</span>`;
+  for (const id of ['#rankConnBar']) { const bar = $(id); if (bar) { bar.className = 'hint'; bar.innerHTML = html; } }
 }
 async function loadDfsStatus() { try { renderDfsBanner(await api('/api/dataforseo')); } catch {} }
 async function loadRanks() {
@@ -431,7 +433,7 @@ async function saveRankConfig() {
 }
 function checkGoogleRanks() {
   if (!state.project) { $('#rankStatus').innerHTML = '<span class="no">Create a project first (start in Chat).</span>'; return; }
-  if (!rankState.configured) { $('#rankStatus').innerHTML = '<span class="no">Connect DataForSEO first (⚙️ Settings).</span>'; openSettings(); return; }
+  if (!rankState.configured) { $('#rankStatus').innerHTML = '<span class="no">Google rank tracking isn\'t enabled on this workspace yet.</span>'; return; }
   const keywords = $('#rankKeywords').value.split('\n').map((s) => s.trim()).filter(Boolean);
   if (!keywords.length) { $('#rankStatus').innerHTML = '<span class="no">Add at least one keyword.</span>'; return; }
   const loc = $('#rankLocation').value, lang = $('#rankLanguage').value;
@@ -551,19 +553,33 @@ function openSettings() { $('#settingsModal').classList.remove('hidden'); }
 function closeSettings() { $('#settingsModal').classList.add('hidden'); }
 
 /* ── Sidebar / navigation / project loading ──────────────────────────────────── */
-const VIEW_TITLE = { chat: 'New analysis', keywords: 'Keyword ranking', prompts: 'Prompt tracking', competitors: 'Competitor analysis', dashboard: 'Dashboard' };
-function navTo(view) {
+const VIEW_TITLE = { chat: 'New project', keywords: 'Keyword ranking', prompts: 'Prompt tracking', competitors: 'Competitor analysis', dashboard: 'Dashboard', projects: 'All projects', history: 'Chat history' };
+const DASH_TITLE = { overview: 'Overview', competitors: 'Competitors', sov: 'Brand Share of Voice', aeo: 'AEO — Answer Engine Optimization', geo: 'GEO — Generative Engine Optimization' };
+const DASH_SUB = {
+  overview: 'Your AI visibility at a glance — how every assistant and Google see you right now, and how it trends over time.',
+  competitors: 'You vs your competitors across every AI assistant — share of voice, mentions and citations, engine by engine.',
+  sov: 'Who the AIs name most. Your share of voice against every brand that surfaces in the answers.',
+  aeo: 'Google AI Overview visibility and organic ranking performance, benchmarked against your competitors.',
+  geo: 'How the LLMs (ChatGPT, Gemini, Claude, Perplexity) see you — visibility, mentions and coverage.',
+};
+function navTo(view, dash) {
   state.view = view;
-  $$('.navitem').forEach((b) => b.classList.toggle('active', b.dataset.nav === view));
+  if (dash) state.dashSection = dash;
+  $$('.navitem,.subitem').forEach((b) => { const sameView = b.dataset.nav === view; const sameDash = !b.dataset.dash || b.dataset.dash === state.dashSection; b.classList.toggle('active', sameView && (b.dataset.nav !== 'dashboard' || sameDash)); });
+  // group head stays "current" whenever we're in the dashboard
+  $$('.grouphead').forEach((b) => b.classList.toggle('current', view === 'dashboard'));
   $$('.view').forEach((v) => v.classList.toggle('active', v.id === 'view-' + view));
-  $('#crumb').textContent = VIEW_TITLE[view] || '';
+  $('#crumb').textContent = view === 'dashboard' ? `Dashboard · ${DASH_TITLE[state.dashSection] || ''}` : (VIEW_TITLE[view] || '');
   $('#appshell').classList.remove('mobile-open'); $('#sideScrim').classList.remove('show');
   if (view === 'keywords') loadRanks();
   else if (view === 'prompts') renderDetail($('#detailHost'));
   else if (view === 'competitors') renderComparison($('#compareOut'));
-  else if (view === 'dashboard') renderOverview($('#overviewOut'));
-  if (view === 'chat') $('#chatInput')?.focus();
+  else if (view === 'dashboard') renderDash();
+  else if (view === 'projects') renderProjects();
+  else if (view === 'history') renderHistory();
+  if (view === 'chat') { renderSetupStrip(); $('#chatInput')?.focus(); }
 }
+function navDash(section) { navTo('dashboard', section); }
 function hasData(kind) {
   const p = state.project || {};
   if (kind === 'keywords') return !!(p.rankResults?.keywords?.length || p.keywords?.length || p.rawKeywords?.length || p.semrushKeywords);
@@ -573,47 +589,503 @@ function hasData(kind) {
   return false;
 }
 function updateNav() {
-  $$('.navitem').forEach((b) => { const k = b.dataset.nav; if (k in VIEW_TITLE && k !== 'chat') b.classList.toggle('has-data', hasData(k)); });
+  $$('.navitem').forEach((b) => { const k = b.dataset.nav; if (k && k !== 'chat' && k !== 'projects') b.classList.toggle('has-data', hasData(k)); });
   const p = state.project;
   $('#brandChip').innerHTML = p ? (p.brandDomain ? `<img src="${favicon(domOf(p.brandDomain))}" alt="">${esc(p.brandName || domOf(p.brandDomain))}` : esc(p.brandName || p.name || '')) : '';
+  renderSetupStrip(); renderProjSwitch();
 }
+/* ── Top-bar project switcher ─────────────────────────────────────────────────── */
+function renderProjSwitch() {
+  const p = state.project, ic = $('#projSwitchIc'), nm = $('#projSwitchName');
+  if (!ic || !nm) return;
+  if (p) { const dom = domOf(p.brandDomain); ic.innerHTML = dom ? `<img src="${favicon(dom)}" alt="">` : 'J'; nm.textContent = p.brandName || dom || p.name || 'Project'; }
+  else { ic.textContent = 'J'; nm.textContent = 'Select a project'; }
+}
+function renderProjMenu() {
+  const menu = $('#projMenu'); if (!menu) return;
+  const items = (state.projects || []).map((p) => { const dom = domOf(p.brandDomain); return `<button class="pm-item ${state.project?.id === p.id ? 'active' : ''}" data-id="${p.id}"><span class="pm-ic">${dom ? `<img src="${favicon(dom)}" alt="">` : 'J'}</span><span class="pm-name"><b>${esc(p.brandName || p.name)}</b><small>${p.prompts} prompts · ${p.runs} runs</small></span></button>`; }).join('');
+  menu.innerHTML = `<div class="pm-list">${items || '<div class="muted small" style="padding:10px 12px">No projects yet.</div>'}</div><button class="pm-add" data-act="new-project"><svg class="ico"><use href="#i-plus"/></svg> Add project</button>`;
+  $$('.pm-item', menu).forEach((b) => b.onclick = () => { closeProjMenu(); openProject(b.dataset.id); });
+  wireActs(menu);
+}
+function toggleProjMenu() { const m = $('#projMenu'); if (m.classList.contains('hidden')) { renderProjMenu(); m.classList.remove('hidden'); $('#projSwitch').setAttribute('aria-expanded', 'true'); } else closeProjMenu(); }
+function closeProjMenu() { const m = $('#projMenu'); if (m) { m.classList.add('hidden'); $('#projSwitch').setAttribute('aria-expanded', 'false'); } }
 function afterResults() {
   updateNav();
   if (state.view === 'prompts') renderDetail($('#detailHost'));
   else if (state.view === 'competitors') renderComparison($('#compareOut'));
-  else if (state.view === 'dashboard') renderOverview($('#overviewOut'));
+  else if (state.view === 'dashboard') renderDash();
   if (state.reportCardEl && document.body.contains(state.reportCardEl)) renderComprehensive(state.reportCardEl);
+}
+/* ── Dashboard dispatch (Overview / Competitors / Brand SOV / AEO / GEO) ──────── */
+function renderDash() {
+  const sec = state.dashSection || 'overview';
+  $('#dashTitle').textContent = DASH_TITLE[sec] || 'Dashboard';
+  $('#dashSub').textContent = DASH_SUB[sec] || '';
+  $$('#dashSubnav button').forEach((b) => b.classList.toggle('active', b.dataset.dash === sec));
+  const host = $('#dashHost'); if (!host) return;
+  if (!state.project) { host.innerHTML = '<p class="muted">No project yet. Start a <b>New project</b>, or load demo data from <b>Settings</b>.</p>'; return; }
+  if (sec === 'overview') renderDashOverview(host);
+  else if (sec === 'competitors') renderComparison(host);
+  else if (sec === 'sov') renderBrandSOV(host);
+  else if (sec === 'aeo') renderAEO(host);
+  else if (sec === 'geo') renderGEO(host);
+}
+
+/* ── Shared dashboard helpers ─────────────────────────────────────────────────── */
+function fullEngines() {
+  return REPORT_ENGINES.map((k) => ({ key: k, label: TREND_LABEL[k], color: TREND_COLOR[k], data: state.project?.[ENGINE_FIELD[k]] })).filter((e) => e.data && Array.isArray(e.data.results) && e.data.results.length);
+}
+// Comparison across ALL engines (AI Overview + the four assistants). Mirrors buildComparison.
+function buildFullComparison() {
+  const engines = fullEngines();
+  const order = [], seen = new Set(), youName = state.project?.brandName || 'You';
+  order.push(youName); seen.add(youName.toLowerCase());
+  (state.project?.competitors || []).forEach((c) => { if (c.name && !seen.has(c.name.toLowerCase())) { order.push(c.name); seen.add(c.name.toLowerCase()); } });
+  for (const e of engines) for (const r of e.data.results) for (const ent of (r.entities || [])) if (ent.name && !seen.has(ent.name.toLowerCase())) { order.push(ent.name); seen.add(ent.name.toLowerCase()); }
+  const brands = order.map((name, i) => ({ name, isBrand: name.toLowerCase() === youName.toLowerCase(), color: name.toLowerCase() === youName.toLowerCase() ? 'var(--accent)' : BRAND_COLORS[(i - 1 + BRAND_COLORS.length) % BRAND_COLORS.length] }));
+  const blank = () => Object.fromEntries(brands.map((b) => [b.name, { answered: 0, mentioned: 0, cited: 0 }]));
+  const perEngine = {}, overall = blank();
+  for (const e of engines) {
+    const st = blank();
+    for (const r of e.data.results) {
+      if (r.error) continue;
+      if (e.key === 'ai_overview' && r.present === false) continue;
+      for (const b of brands) {
+        let ent = (r.entities || []).find((x) => x.name === b.name);
+        // AI Overview rows may omit a full entity list — fall back to the brand/source signals.
+        if (!ent && e.key === 'ai_overview') {
+          if (b.isBrand && r.brand) ent = r.brand;
+          else { const src = (r.sources || []).find((s) => s.isCompetitor && norm(s.competitorName) === norm(b.name)); if (src) ent = { mentioned: true, cited: true }; }
+        }
+        st[b.name].answered++; overall[b.name].answered++;
+        if (ent?.mentioned) { st[b.name].mentioned++; overall[b.name].mentioned++; }
+        if (ent?.cited) { st[b.name].cited++; overall[b.name].cited++; }
+      }
+    }
+    perEngine[e.key] = st;
+  }
+  const rate = (o) => (o && o.answered ? Math.round((o.mentioned / o.answered) * 100) : null);
+  const crate = (o) => (o && o.answered ? Math.round((o.cited / o.answered) * 100) : null);
+  return { engines, brands, perEngine, overall, rate, crate };
+}
+function domainForBrand(name) {
+  const p = state.project || {};
+  if (norm(name) === norm(p.brandName) || norm(name) === norm(domOf(p.brandDomain))) return domOf(p.brandDomain) || '';
+  const c = (p.competitors || []).find((x) => norm(x.name) === norm(name) || norm(domOf(x.domain)) === norm(name));
+  return c ? domOf(c.domain) : '';
+}
+function brandLabel(b) {
+  const dom = domainForBrand(b.name);
+  return `<span class="blabel">${dom ? `<img src="${favicon(dom)}" alt="" width="16" height="16" loading="lazy">` : ''}<b>${esc(b.name)}</b>${b.isBrand ? ' <span class="tag-you">you</span>' : ''}${dom ? `<span class="bdom">${esc(dom)}</span>` : ''}</span>`;
+}
+function scoreDonutCard(label, pct, sub, color) {
+  const segs = [{ label, value: pct, color: color || 'var(--accent)' }, { label: 'rest', value: Math.max(100 - pct, 0), color: 'var(--surface-3)' }];
+  return `<div class="scorecard"><div class="sc-donut">${donut(segs, { size: 150, thick: 16, center: pct + '%' })}</div><div class="sc-meta"><div class="sc-t">${esc(label)}</div><div class="sc-s muted">${sub || ''}</div></div></div>`;
+}
+function llmStatusCard(key, ran, youStat) {
+  const answered = youStat ? youStat.answered : 0, mentioned = youStat ? youStat.mentioned : 0;
+  const color = TREND_COLOR[key] || 'var(--ink-faint)', label = TREND_LABEL[key] || key;
+  let tag = 'NO DATA', cls = 'nodata';
+  if (ran && answered) { if (mentioned > 0) { tag = 'VISIBLE'; cls = 'visible'; } else { tag = 'NOT VISIBLE'; cls = 'absent'; } }
+  const frac = ran && answered ? `${mentioned}/${answered}` : 'N/A';
+  return `<div class="llmstat ${cls}"><div class="ls-head"><span class="edot" style="background:${color}"></span>${esc(label)}</div><div class="ls-tag ${cls}">${tag}</div><div class="ls-frac">${frac}</div></div>`;
+}
+function aiovBrandStats() {
+  // per-brand appearance counts across AI Overview results
+  const d = state.project?.aiovResults; const out = {}; const youName = state.project?.brandName || 'You';
+  const brands = [youName, ...((state.project?.competitors || []).map((c) => c.name).filter(Boolean))];
+  brands.forEach((n) => out[n] = { appear: 0, total: 0 });
+  if (!d?.results?.length) return { brands, out, total: 0 };
+  let total = 0;
+  for (const r of d.results) {
+    if (r.present === false || r.error) { continue; }
+    total++;
+    for (const n of brands) {
+      const isYou = norm(n) === norm(youName);
+      let hit = false;
+      const ent = (r.entities || []).find((x) => norm(x.name) === norm(n));
+      if (ent?.mentioned) hit = true;
+      if (isYou && r.brand?.mentioned) hit = true;
+      if (!hit) { const src = (r.sources || []).find((s) => (isYou && s.isBrand) || (s.isCompetitor && norm(s.competitorName) === norm(n))); if (src) hit = true; }
+      out[n].total = total; if (hit) out[n].appear++;
+    }
+  }
+  brands.forEach((n) => out[n].total = total);
+  return { brands, out, total };
+}
+
+/* ── Dashboard · Overview ─────────────────────────────────────────────────────── */
+function renderDashOverview(host) {
+  const engines = enginesWithData(), full = fullEngines(), rank = state.project.rankResults;
+  if (!full.length && !(rank && rank.summary)) { host.innerHTML = '<p class="muted">No data yet. Run the AI engines from this project, or load demo data from <b>Settings</b>.</p>'; return; }
+  const youName = state.project.brandName || 'You';
+  const fc = buildFullComparison();
+  const youO = fc.overall[youName] || { answered: 0, mentioned: 0, cited: 0 };
+  const vis = fc.rate(youO) ?? 0;
+  const ranked = [...fc.brands].sort((a, b) => (fc.rate(fc.overall[b.name]) || 0) - (fc.rate(fc.overall[a.name]) || 0));
+  const youRank = ranked.findIndex((b) => b.isBrand) + 1;
+
+  // Hero: big visibility score + reach / citations / mentions
+  const hero = `<div class="ovhero">
+    ${scoreDonutCard('Brand Visibility Score', vis, `named in ${youO.mentioned} of ${youO.answered} answers`)}
+    <div class="ovstats">
+      <div class="kpi"><div class="l">Brand reach</div><div class="v">${youRank ? '#' + youRank : '—'}</div><div class="foot"><span class="sub">of ${fc.brands.length} brands the AIs name</span></div></div>
+      <div class="kpi"><div class="l">Citations</div><div class="v">${youO.cited}</div><div class="foot"><span class="sub">answers that linked you</span></div></div>
+      <div class="kpi"><div class="l">Brand mentions</div><div class="v">${youO.mentioned}</div><div class="foot"><span class="sub">across ${fc.engines.length} engines</span></div></div>
+    </div>
+  </div>`;
+
+  // LLMs overview cards
+  const order = ['chat_gpt', 'perplexity', 'gemini', 'claude', 'ai_overview'];
+  const llmCards = `<div class="viz"><h3>LLMs overview <span class="muted" style="font-weight:500">— where you're visible right now</span></h3><div class="llmstats">${order.map((k) => { const ran = !!full.find((x) => x.key === k); const st = fc.perEngine[k]?.[youName]; return llmStatusCard(k, ran, st); }).join('')}</div></div>`;
+
+  // Search overview mini (AIO / Top10 / Top100)
+  const ab = aiovBrandStats(); const youAb = ab.out[youName] || { appear: 0, total: 0 };
+  const rs = rank?.summary;
+  const searchMini = `<div class="viz"><h3>Search overview <span class="muted" style="font-weight:500">— Google AI Overview &amp; organic</span></h3><div class="minigrid">
+    <div class="minicard"><div class="mc-l">AI Overview</div><div class="mc-v">${youAb.appear}/${youAb.total || (ab.total || 0)}</div><div class="mc-s muted">prompts you appear in</div></div>
+    <div class="minicard"><div class="mc-l">Top 10 ranking</div><div class="mc-v">${rs ? rs.top10 : '—'}/${rs ? rs.tracked : '—'}</div><div class="mc-s muted">keywords on page one</div></div>
+    <div class="minicard"><div class="mc-l">Top 100 ranking</div><div class="mc-v">${rs ? rs.found : '—'}/${rs ? rs.tracked : '—'}</div><div class="mc-s muted">keywords ranking</div></div>
+  </div></div>`;
+
+  // Trend + grouped bars
+  let charts = '';
+  const trend = buildAiTrend(state.project.aiSnapshots, 'mentionRate');
+  if (trend) charts += `<div class="viz"><h3>Visibility over time <span class="muted" style="font-weight:500">— per AI engine</span></h3>${legend(trend.series.map((s) => ({ label: s.name, color: s.color, line: true })))}<div class="chartbox">${lineChart(trend.series, trend.xLabels)}</div></div>`;
+  if (engines.length) {
+    const cats = engines.map((e) => e.label);
+    const cmp = buildComparison(engines);
+    const mentVals = engines.map((e) => { const st = cmp.perEngine[e.seg][youName]; return st && st.answered ? Math.round(st.mentioned / st.answered * 100) : 0; });
+    const citeVals = engines.map((e) => { const st = cmp.perEngine[e.seg][youName]; return st && st.answered ? Math.round(st.cited / st.answered * 100) : 0; });
+    const gs = [{ name: 'Mentioned', color: 'var(--s1)', values: mentVals }, { name: 'Cited', color: 'var(--good)', values: citeVals }];
+    charts += `<div class="viz"><h3>Mentioned vs cited <span class="muted" style="font-weight:500">— you, by engine</span></h3>${legend(gs.map((s) => ({ label: s.name, color: s.color })))}<div class="chartbox">${vGroupedBars(cats, gs)}</div></div>`;
+  }
+
+  // Share of voice snippet
+  const sov = sovRows(fc).slice(0, 7);
+  const sovBox = `<div class="viz"><div class="viz-head"><h3>Brand share of voice</h3><button class="ghost small" data-dash-go="sov">View all brands</button></div><table class="sovtbl"><thead><tr><th>Brand</th><th>Rank</th><th>Share of voice</th><th>Citations</th></tr></thead><tbody>${sov.map((r, i) => `<tr${r.isBrand ? ' class="you-row"' : ''}><td>${brandLabel(r)}</td><td>#${i + 1}</td><td><div class="sovbar"><span style="width:${Math.max(r.sov, 2)}%;background:${r.color}"></span></div>${r.sov}%</td><td>${r.cited} src</td></tr>`).join('')}</tbody></table></div>`;
+
+  host.innerHTML = hero + llmCards + searchMini + charts + sovBox +
+    `<div class="toolbar" style="justify-content:flex-end;margin-top:24px"><button class="ghost small" id="ovPdf">⬇ PDF</button><button class="pin-btn" id="ovFull">Show full report →</button></div>`;
+  $('#ovFull', host).onclick = () => openDetail();
+  $('#ovPdf', host).onclick = downloadReport;
+  $$('[data-dash-go]', host).forEach((b) => b.onclick = () => navDash(b.dataset.dashGo));
+}
+
+/* ── Dashboard · Brand Share of Voice ─────────────────────────────────────────── */
+function sovRows(fc) {
+  fc = fc || buildFullComparison();
+  const totalMentions = fc.brands.reduce((a, b) => a + (fc.overall[b.name]?.mentioned || 0), 0) || 1;
+  return fc.brands.map((b) => { const o = fc.overall[b.name] || { mentioned: 0, cited: 0 }; return { ...b, mentioned: o.mentioned, cited: o.cited, sov: Math.round((o.mentioned / totalMentions) * 100) }; })
+    .sort((a, b) => b.mentioned - a.mentioned);
+}
+function renderBrandSOV(host) {
+  const fc = buildFullComparison();
+  if (!fc.engines.length) { host.innerHTML = '<p class="muted">No comparison yet. Run the AI engines for this project, or load demo data from <b>Settings</b>.</p>'; return; }
+  const rows = sovRows(fc); const you = rows.find((r) => r.isBrand) || rows[0];
+  const youName = state.project.brandName || 'You';
+  const max = Math.max(...rows.map((r) => r.sov), 1);
+  const donutSegs = rows.slice(0, 7).map((r) => ({ label: r.name, value: r.mentioned, color: r.color })).filter((s) => s.value > 0);
+  const kpis = `<div class="kpis">
+    <div class="kpi"><div class="l">Your share of voice</div><div class="v">${you ? you.sov : 0}%</div><div class="foot"><span class="sub">of all AI mentions</span></div></div>
+    <div class="kpi"><div class="l">Your rank</div><div class="v">#${rows.findIndex((r) => r.isBrand) + 1 || '—'}</div><div class="foot"><span class="sub">of ${rows.length} brands</span></div></div>
+    <div class="kpi"><div class="l">Brands tracked</div><div class="v">${rows.length}</div><div class="foot"><span class="sub">surfacing in answers</span></div></div>
+    <div class="kpi"><div class="l">Your citations</div><div class="v">${you ? you.cited : 0}</div><div class="foot"><span class="sub">answers linking you</span></div></div>
+  </div>`;
+  const chart = `<div class="viz sov-split"><div class="chartbox sov-donut">${donut(donutSegs, { size: 180, thick: 28, center: (you ? you.sov : 0) + '%' })}${dlegend(donutSegs.map((s) => ({ label: s.label, value: s.value, color: s.color })))}</div>
+    <div class="hbars sov-bars">${rows.map((r) => `<div class="hbar"><div class="nm">${brandLabel(r)}</div><div class="track"><div class="fill" style="width:${Math.max(r.sov / max * 100, 2)}%;background:${r.color}"></div></div><div class="val">${r.sov}%</div></div>`).join('')}</div></div>`;
+  const table = `<div class="viz"><h3>Share of voice by brand</h3><table class="sovtbl"><thead><tr><th>Brand</th><th>Rank</th><th>Share of voice</th><th>Mentions</th><th>Citations</th></tr></thead><tbody>${rows.map((r, i) => `<tr${r.isBrand ? ' class="you-row"' : ''}><td>${brandLabel(r)}</td><td>#${i + 1}</td><td><div class="sovbar"><span style="width:${Math.max(r.sov, 2)}%;background:${r.color}"></span></div>${r.sov}%</td><td>${r.mentioned}</td><td>${r.cited} src</td></tr>`).join('')}</tbody></table></div>`;
+  host.innerHTML = kpis + chart + table +
+    `<p class="muted small" style="margin-top:10px"><b>${esc(youName)}</b> holds <b>${you ? you.sov : 0}%</b> share of voice across ${fc.engines.length} engines. Grow it by improving coverage where you're absent.</p>`;
+}
+
+/* ── Dashboard · AEO (AI Overview + organic) ──────────────────────────────────── */
+function benchRow(label, items, denom) {
+  const bars = items.map((it) => `<div class="benchrow"><div class="nm">${brandLabel(it)}</div><div class="track"><div class="fill" style="width:${Math.max((it.n / (denom || 1)) * 100, 2)}%;background:${it.color}"></div></div><div class="val">${it.n}/${denom}</div></div>`).join('');
+  return bars;
+}
+function renderAEO(host) {
+  const d = state.project.aiovResults, rank = state.project.rankResults;
+  if (!d?.results?.length && !rank?.summary) { host.innerHTML = '<p class="muted">No AI Overview or Google ranking data yet. Run <b>AI Overview</b> from Prompt tracking and <b>Check Google rankings</b> — or load demo data.</p>'; return; }
+  const youName = state.project.brandName || 'You';
+  const ab = aiovBrandStats();
+  const brandList = ab.brands.map((n, i) => ({ name: n, isBrand: norm(n) === norm(youName), color: norm(n) === norm(youName) ? 'var(--accent)' : BRAND_COLORS[(i - 1 + BRAND_COLORS.length) % BRAND_COLORS.length], n: ab.out[n].appear }));
+  const youAb = ab.out[youName] || { appear: 0, total: ab.total };
+  const total = ab.total || (d?.results?.length || 0);
+  const rs = rank?.summary;
+
+  const cards = `<div class="aeo-cards">
+    <div class="aeo-card"><div class="ac-h">AIO Visibility</div><div class="ac-v">${youAb.appear}/${total || 0}</div><div class="ac-p">${total ? Math.round(youAb.appear / total * 100) : 0}%</div><div class="ac-bench">${benchRow('AIO', brandList, total)}</div></div>
+    <div class="aeo-card"><div class="ac-h">Top 10 Ranking</div><div class="ac-v">${rs ? rs.top10 : '—'}/${rs ? rs.tracked : '—'}</div><div class="ac-p">${rs && rs.tracked ? Math.round(rs.top10 / rs.tracked * 100) : 0}%</div><div class="ac-bench"><div class="benchrow"><div class="nm">${brandLabel({ name: youName, isBrand: true })}</div><div class="track"><div class="fill" style="width:${rs && rs.tracked ? Math.max(rs.top10 / rs.tracked * 100, 2) : 2}%;background:var(--accent)"></div></div><div class="val">${rs ? rs.top10 : 0}/${rs ? rs.tracked : 0}</div></div></div></div>
+    <div class="aeo-card"><div class="ac-h">Top 100 Ranking</div><div class="ac-v">${rs ? rs.found : '—'}/${rs ? rs.tracked : '—'}</div><div class="ac-p">${rs && rs.tracked ? Math.round(rs.found / rs.tracked * 100) : 0}%</div><div class="ac-bench"><div class="benchrow"><div class="nm">${brandLabel({ name: youName, isBrand: true })}</div><div class="track"><div class="fill" style="width:${rs && rs.tracked ? Math.max(rs.found / rs.tracked * 100, 2) : 2}%;background:var(--accent)"></div></div><div class="val">${rs ? rs.found : 0}/${rs ? rs.tracked : 0}</div></div></div></div>
+  </div>`;
+
+  // AI Overview appearance — primary vs competitors (grouped bars count)
+  let appearChart = '';
+  if (brandList.length) {
+    const cats = brandList.map((b) => b.name);
+    const gs = [{ name: 'AI Overview appearances', color: 'var(--s1)', values: brandList.map((b) => b.n) }];
+    appearChart = `<div class="viz"><h3>AI Overview appearance <span class="muted" style="font-weight:500">— count of mentions, you vs competitors</span></h3><div class="chartbox">${vGroupedBars(cats, gs, { ymax: niceMax(Math.max(...brandList.map((b) => b.n), 1)), unit: '' })}</div></div>`;
+  }
+
+  // Ranking distribution
+  let dist = '';
+  if (rs) {
+    const buckets = [{ label: '#1–3', n: rs.top3, color: 'var(--good)' }, { label: '#4–10', n: rs.top10 - rs.top3, color: 'var(--s1)' }, { label: '#11–20', n: rs.top20 - rs.top10, color: 'var(--s3)' }, { label: '#21–100', n: rs.found - rs.top20, color: 'var(--neutralbar)' }, { label: 'Not ranking', n: rs.tracked - rs.found, color: 'var(--surface-3)' }];
+    const bmax = Math.max(...buckets.map((b) => b.n), 1);
+    dist = `<div class="viz"><h3>Ranking distribution <span class="muted" style="font-weight:500">— your organic positions</span></h3><div class="hbars">${buckets.map((b) => hbar(b.label, b.n, bmax, { color: b.color, val: b.n })).join('')}</div></div>`;
+  }
+
+  // Keyword table: volume · AI Overview · organic ranking
+  let kwTable = '';
+  const semMap = {}; (state.project.semrushKeywords?.keywords || []).forEach((k) => { if (k.phrase) semMap[norm(k.phrase)] = k.volume; });
+  const aioByKw = {}; (d?.results || []).forEach((r) => { const kw = norm(r.keyword || r.prompt); aioByKw[kw] = r.present; });
+  const krows = (rank?.keywords || []);
+  if (krows.length) {
+    kwTable = `<div class="viz"><h3>Search keywords <span class="muted" style="font-weight:500">— volume, AI Overview &amp; organic rank</span></h3><div style="max-height:420px;overflow:auto"><table class="ranktable"><tr><th>Keyword</th><th>Volume</th><th>AI Overview</th><th>Organic ranking</th></tr>${krows.map((k) => { const vol = semMap[norm(k.keyword)]; const aio = aioByKw[norm(k.keyword)]; return `<tr><td><b>${esc(k.keyword)}</b></td><td>${vol == null ? '—' : n0(vol)}</td><td>${aio === true ? '<span class="bb cited">Present</span>' : aio === false ? '<span class="bb none">None</span>' : '<span class="muted">—</span>'}</td><td>${posCell(k)}</td></tr>`; }).join('')}</table></div></div>`;
+  }
+
+  host.innerHTML = cards + appearChart + dist + kwTable;
+}
+
+/* ── Dashboard · GEO (LLM visibility) ─────────────────────────────────────────── */
+function renderGEO(host) {
+  const engines = enginesWithData();
+  if (!engines.length) { host.innerHTML = '<p class="muted">No LLM data yet. Run ChatGPT / Gemini / Claude / Perplexity from <b>Prompt tracking</b>, or load demo data.</p>'; return; }
+  const youName = state.project.brandName || 'You';
+  const { brands, perEngine, overall, rate, crate } = buildComparison(engines);
+  const youO = overall[youName] || { answered: 0, mentioned: 0, cited: 0 };
+  const modelsCovered = engines.length;
+  let best = null, worst = null;
+  for (const e of engines) { const st = perEngine[e.seg][youName], r = st && st.answered ? Math.round(st.mentioned / st.answered * 100) : 0; if (!best || r > best.r) best = { label: e.label, r }; if (!worst || r < worst.r) worst = { label: e.label, r }; }
+  const kpis = `<div class="kpis">
+    ${scoreDonutCard('LLM Visibility', rate(youO) ?? 0, `named in ${youO.mentioned} of ${youO.answered}`).replace('scorecard', 'scorecard kpi-span')}
+    <div class="kpi"><div class="l">Brand mentions</div><div class="v">${youO.mentioned}</div><div class="foot"><span class="sub">across ${modelsCovered} LLMs</span></div></div>
+    <div class="kpi"><div class="l">Models covered</div><div class="v">${modelsCovered}/4</div><div class="foot"><span class="sub">${engines.map((e) => e.label).join(', ')}</span></div></div>
+    <div class="kpi"><div class="l">Citation rate</div><div class="v">${crate(youO) ?? 0}%</div><div class="foot"><span class="sub">cited in ${youO.cited} answers</span></div></div>
+  </div>`;
+  const grid = `<div class="viz"><h3>By engine <span class="muted" style="font-weight:500">— your visibility &amp; share of mentions per LLM</span></h3><div class="llmgrid">${SUGGEST_SEGMENTS.map((seg) => engineBlock(seg, brands, perEngine)).join('')}</div></div>`;
+  const cats = engines.map((e) => e.label);
+  const ment = engines.map((e) => { const st = perEngine[e.seg][youName]; return st && st.answered ? Math.round(st.mentioned / st.answered * 100) : 0; });
+  const cite = engines.map((e) => { const st = perEngine[e.seg][youName]; return st && st.answered ? Math.round(st.cited / st.answered * 100) : 0; });
+  const gs = [{ name: 'Mentioned', color: 'var(--s1)', values: ment }, { name: 'Cited', color: 'var(--good)', values: cite }];
+  const bars = `<div class="viz"><h3>Mentioned vs cited by engine</h3>${legend(gs.map((s) => ({ label: s.name, color: s.color })))}<div class="chartbox">${vGroupedBars(cats, gs)}</div></div>`;
+  let trend = '';
+  const t = buildAiTrend(state.project.aiSnapshots, 'mentionRate');
+  if (t) trend = `<div class="viz"><h3>LLM visibility over time</h3>${legend(t.series.map((s) => ({ label: s.name, color: s.color, line: true })))}<div class="chartbox">${lineChart(t.series, t.xLabels)}</div></div>`;
+  const note = `<div class="note" style="margin-top:22px"><b>${esc(youName)}</b> appears in <b>${rate(youO) ?? 0}%</b> of LLM responses. Strongest on <b>${best ? best.label : '—'}</b>${worst && worst.label !== (best && best.label) ? `. Your biggest growth opportunity is improving coverage in <b>${esc(worst.label)}</b>` : ''}.</div>`;
+  host.innerHTML = kpis + grid + bars + trend + note;
 }
 async function loadRecent() {
   const { projects } = await api('/api/projects'); state.projects = projects;
   const box = $('#navRecent');
   box.innerHTML = projects.length ? projects.map((p) => `<button class="rec-item ${state.project?.id === p.id ? 'active' : ''}" data-id="${p.id}"><b>${esc(p.brandName || p.name)}</b><small>${p.prompts} prompts · ${p.runs} runs</small></button>`).join('') : '<div class="muted small" style="padding:4px 10px">No projects yet.</div>';
   $$('#navRecent .rec-item').forEach((el) => el.onclick = () => openProject(el.dataset.id));
+  renderProjSwitch();
 }
 async function openProject(id, { silent = false } = {}) {
   const { project } = await api(`/api/projects/${id}`); state.project = project;
-  state.extraClusters = []; state.reportCardEl = null;
+  state.extraClusters = []; state.reportCardEl = null; state.setup = null;
   $('#rankKeywords').value = '';
   await loadAi(); await loadRanks();
   updateNav(); await loadRecent();
-  if (!silent) { navTo(hasData('dashboard') ? 'dashboard' : 'keywords'); }
+  if (!silent) { navTo(hasData('dashboard') ? 'dashboard' : 'keywords', 'overview'); }
 }
 
 /* ── Chat engine ─────────────────────────────────────────────────────────────── */
 const AV_BOT = 'J', AV_USER = '🧑';
 function heroHtml() {
-  const ex = [
-    { t: 'Scan a website', d: 'justwords.co.uk', q: 'justwords.co.uk' },
-    { t: 'Compare rivals', d: 'notion.so vs coda.io', q: 'notion.so vs coda.io' },
-    { t: 'Research keywords', d: 'content marketing, seo agency', q: 'content marketing agency, seo services, blog writing' },
+  const actions = [
+    { act: 'new-project', ic: 'i-plus', t: 'Add a new project', d: 'Set up a brand, pick engines, and build your report' },
+    { act: 'projects', ic: 'i-folder', t: 'View all projects', d: 'Jump back into any brand you already track' },
+    { act: 'history', ic: 'i-clock', t: 'See history', d: 'Pick up a recent analysis where you left off' },
   ];
   return `<div class="hero">
     <div class="hlogo">J</div>
     <h1>Track your brand<br>across <span class="hl">every AI answer</span></h1>
-    <p>Paste a website, add competitors, or drop in keywords. JustPrompt works out what you mean and builds the report.</p>
-    <div class="examples">${ex.map((e) => `<button class="exbtn" data-ex="${esc(e.q)}"><span class="ex-t">${esc(e.t)}</span><span class="ex-d">${esc(e.d)}</span></button>`).join('')}</div>
+    <p>Set up a project and JustPrompt measures how often ChatGPT, Gemini, Perplexity and Google's AI Overview mention and cite you — versus your competitors.</p>
+    <div class="hero-actions">${actions.map((a) => `<button class="heroact" data-act="${a.act}"><span class="ha-ic"><svg class="ico"><use href="#${a.ic}"/></svg></span><span class="ha-t">${a.t}</span><span class="ha-d">${a.d}</span></button>`).join('')}</div>
   </div>`;
 }
+
+/* ── Setup strip (pinned project summary above the chat) ─────────────────────── */
+function renderSetupStrip() {
+  const el = $('#setupStrip'); if (!el) return;
+  const p = state.project;
+  if (!p) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  const dom = domOf(p.brandDomain);
+  const comps = (p.competitors || []).length;
+  const kws = (p.keywords?.length || p.rawKeywords?.length || 0);
+  const prompts = (p.prompts?.length || 0);
+  const models = (state.setup?.models && [...state.setup.models]) || REPORT_ENGINES.filter((k) => p[ENGINE_FIELD[k]]);
+  const modelLabels = models.map((m) => TREND_LABEL[m] || m);
+  const chip = (label, val) => `<span class="ss-chip"><span class="ss-l">${label}</span><span class="ss-v">${val}</span></span>`;
+  el.classList.remove('hidden');
+  el.innerHTML = `<div class="ss-left">
+      <span class="ss-brand">${dom ? `<img src="${favicon(dom)}" alt="">` : '<span class="ss-dot"></span>'}<b>${esc(p.brandName || dom || p.name || 'Project')}</b></span>
+      ${dom ? chip('Domain', esc(dom)) : ''}
+      ${chip('Competitors', comps || 'auto')}
+      ${chip('Keywords', kws || '—')}
+      ${chip('Prompts', prompts || '—')}
+      ${modelLabels.length ? chip('Engines', esc(modelLabels.join(', '))) : ''}
+    </div>
+    <div class="ss-right">
+      <button class="ghost small" id="ssDash">Dashboard</button>
+      <button class="ghost small" id="ssNew">New project</button>
+    </div>`;
+  $('#ssDash', el).onclick = () => navTo('dashboard', 'overview');
+  $('#ssNew', el).onclick = () => startNewProject();
+}
+
+/* ── Guided "Add new project" wizard (chat-style) ────────────────────────────── */
+function startNewProject() {
+  navTo('chat');
+  // reset the conversation to a fresh setup flow
+  const t = $('#chatThread'); t.dataset.started = ''; t.classList.add('empty'); t.innerHTML = heroHtml();
+  state.project = null; state.extraClusters = []; state.reportCardEl = null;
+  state.setup = { domain: '', brandName: '', competitors: [], autoComp: true, models: new Set(['ai_overview', 'chat_gpt', 'gemini', 'claude', 'perplexity']) };
+  renderSetupStrip(); updateNav();
+  wizardBasics();
+}
+function wizardBasics() {
+  const b = addBot(`Let's set up a new project. First, a couple of basics:`);
+  const card = addBot(`<div class="stepcard"><div class="sc-head"><span class="t">🏷️ Brand basics</span><span class="c">Step 1 of 4</span></div>
+    <div class="sc-body">
+      <label>Base domain</label>
+      <input type="text" id="wzDomain" placeholder="justwords.co.uk">
+      <label style="margin-top:12px;display:block">Company name <span class="muted">(optional — we'll guess from the domain)</span></label>
+      <input type="text" id="wzName" placeholder="Justwords">
+    </div>
+    <div class="sc-foot"><span class="grow"></span><button class="pin-btn" id="wzNext1">Next: competitors →</button></div></div>`);
+  const dom = $('#wzDomain', card); dom.focus();
+  $('#wzNext1', card).onclick = async () => {
+    const d = dom.value.trim(); const name = $('#wzName', card).value.trim();
+    if (!d) { dom.focus(); dom.classList.add('shake'); setTimeout(() => dom.classList.remove('shake'), 400); return; }
+    state.setup.domain = domOf(d); state.setup.brandName = name || domOf(d).split('.')[0];
+    card.innerHTML = `Brand: <b>${esc(state.setup.brandName)}</b> · <b>${esc(state.setup.domain)}</b>.`;
+    const tb = thinking('Creating the project…');
+    try {
+      await ensureProject(state.setup.domain, { competitors: [], brandName: state.setup.brandName });
+      await loadRecent(); updateNav(); renderSetupStrip();
+      tb.closest('.msg')?.remove();
+      wizardCompetitors();
+    } catch (e) { tb.innerHTML = `<span class="no">${esc(e.message)}</span>`; }
+  };
+}
+// Step 2 — your top 5 direct competitors, typed or found by AI.
+function wizardCompetitors() {
+  const card = addBot(`<div class="stepcard"><div class="sc-head"><span class="t">⚔️ Competitors</span><span class="c">Step 2 of 4</span></div>
+    <div class="sc-body">
+      <p class="muted small" style="margin:0 0 10px">Enter your <b>top 5 direct competitors</b> (one per line) — or let AI find them for you.</p>
+      <textarea id="wzComp" rows="5" placeholder="competitor-one.com&#10;competitor-two.com"></textarea>
+      <div class="toolbar" style="margin-top:10px"><button class="ghost small" id="wzFind">✨ Let AI find my competitors</button><span id="wzFindStatus" class="muted small"></span></div>
+    </div>
+    <div class="sc-foot"><span class="grow"></span><button class="pin-btn" id="wzNext2">Next: choose AI engines →</button></div></div>`);
+  $('#wzFind', card).onclick = async () => {
+    const btn = $('#wzFind', card); btn.disabled = true; $('#wzFindStatus', card).innerHTML = '<span class="spin"></span> finding competitors…';
+    try {
+      const d = await api(`/api/projects/${state.project.id}/competitors/discover`, { method: 'POST', body: JSON.stringify({ count: 5 }) });
+      state.project.competitors = d.competitors || state.project.competitors;
+      const found = d.discovered || [];
+      if (found.length) {
+        const ta = $('#wzComp', card); const existing = ta.value.split('\n').map((s) => s.trim()).filter(Boolean);
+        const merged = [...new Set([...existing, ...found.map((c) => c.domain)])];
+        ta.value = merged.join('\n');
+        $('#wzFindStatus', card).innerHTML = `<span class="chk">✓ found ${found.length}</span>`;
+      } else { $('#wzFindStatus', card).innerHTML = `<span class="muted">Couldn't auto-find any — add them manually.</span>`; }
+    } catch (e) { $('#wzFindStatus', card).innerHTML = `<span class="no">${esc(e.message)}</span>`; }
+    btn.disabled = false;
+  };
+  $('#wzNext2', card).onclick = async () => {
+    const vals = $('#wzComp', card).value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 8);
+    const comps = vals.map((v) => ({ domain: domOf(v), name: domOf(v).split('.')[0] }));
+    state.setup.competitors = comps;
+    try { const { project } = await api(`/api/projects/${state.project.id}`, { method: 'PATCH', body: JSON.stringify({ competitors: comps }) }); state.project = project; } catch {}
+    card.innerHTML = comps.length ? `Tracking against ${comps.map((c) => `<b>${esc(c.domain)}</b>`).join(', ')}.` : `No competitors added — I'll still measure your own visibility.`;
+    updateNav(); renderSetupStrip();
+    wizardModels();
+  };
+}
+// Step 3 — choose which AI engines to measure visibility on.
+function wizardModels() {
+  const engines = [
+    { k: 'ai_overview', label: 'Google AI Overview' }, { k: 'chat_gpt', label: 'ChatGPT' },
+    { k: 'gemini', label: 'Gemini' }, { k: 'claude', label: 'Claude' }, { k: 'perplexity', label: 'Perplexity' },
+  ];
+  if (!state.setup) state.setup = {};
+  if (!state.setup.models) state.setup.models = new Set(engines.map((e) => e.k));
+  const sel = state.setup.models;
+  const card = addBot(`<div class="stepcard"><div class="sc-head"><span class="t">🤖 Choose your AI engines</span><span class="c">Step 3 of 4</span></div>
+    <div class="sc-body"><p class="muted small" style="margin:0 0 12px">Pick the assistants you want to measure your visibility on.</p>
+      <div class="modelpick">${engines.map((e) => `<label class="modelopt ${sel.has(e.k) ? 'on' : ''}" data-k="${e.k}"><input type="checkbox" ${sel.has(e.k) ? 'checked' : ''} data-k="${e.k}"><span class="mo-dot" style="background:${TREND_COLOR[e.k]}"></span><span>${esc(e.label)}</span></label>`).join('')}</div>
+    </div>
+    <div class="sc-foot"><span class="selcount" id="wzMsel"></span><span class="grow"></span><button class="pin-btn" id="wzNext3">Next: review prompts →</button></div></div>`);
+  const upd = () => { $('#wzMsel', card).innerHTML = `<b>${sel.size}</b> engine${sel.size === 1 ? '' : 's'} selected`; $('#wzNext3', card).disabled = !sel.size; };
+  $$('input[type=checkbox]', card).forEach((cb) => cb.onchange = () => { if (cb.checked) sel.add(cb.dataset.k); else sel.delete(cb.dataset.k); cb.closest('.modelopt').classList.toggle('on', cb.checked); upd(); });
+  upd();
+  $('#wzNext3', card).onclick = () => {
+    renderSetupStrip();
+    card.querySelector('.sc-foot').innerHTML = `${sel.size} engine${sel.size === 1 ? '' : 's'} selected.`;
+    wizardScanPrompts();
+  };
+}
+// Step 4 — silently scan the site, auto-generate prompts, and let the user review them.
+function wizardScanPrompts() {
+  const bubble = thinking('Scanning your site to understand what you do…');
+  const p = state.project;
+  const es = new EventSource(`/api/projects/${p.id}/scan?url=${encodeURIComponent(p.brandDomain)}&max=120`);
+  const go = () => { bubble.closest('.msg')?.remove(); stepPrompts(addBot(), setupPromptSeeds()); };
+  es.addEventListener('progress', (ev) => { try { const d = JSON.parse(ev.data); bubble.innerHTML = `<span class="think"><span class="spin"></span> ${d.phase ? esc(d.phase) : `reading your site (${d.crawled} pages)…`}</span>`; } catch {} });
+  es.addEventListener('done', (ev) => {
+    try { const d = JSON.parse(ev.data); state.project.keywords = d.source === 'llm' ? d.keywords : []; state.project.rawKeywords = d.rawKeywords || []; state.project.themes = d.themes || []; state.project.pages = d.pages; } catch {}
+    es.close(); updateNav(); loadRecent(); renderSetupStrip(); go();
+  });
+  es.addEventListener('error', () => { es.close(); go(); });
+}
+// Top keyword phrases to seed prompt generation from (clean > raw), capped.
+function setupPromptSeeds() {
+  const p = state.project || {};
+  const clean = (p.keywords || []).map((k) => k.phrase).filter(Boolean);
+  const raw = (p.rawKeywords || []).map((k) => k.phrase).filter(Boolean);
+  return [...new Set((clean.length ? clean : raw))].slice(0, 15);
+}
+
+/* ── All projects / history views ─────────────────────────────────────────────── */
+async function renderProjects() {
+  const host = $('#projectsOut'); if (!host) return;
+  host.innerHTML = '<p class="muted">Loading…</p>';
+  try { const { projects } = await api('/api/projects'); state.projects = projects;
+    if (!projects.length) { host.innerHTML = '<div class="panel" style="text-align:center"><p class="muted">No projects yet.</p><button class="pin-btn" data-act="new-project" style="margin-top:8px">＋ Create your first project</button></div>'; wireActs(host); return; }
+    host.innerHTML = projects.map((p) => {
+      const dom = domOf(p.brandDomain);
+      return `<div class="projcard" data-id="${p.id}">
+        <div class="pc-top">${dom ? `<img src="${favicon(dom)}" alt="">` : '<span class="pc-dot"></span>'}<div class="pc-name"><b>${esc(p.brandName || p.name)}</b>${dom ? `<small>${esc(dom)}</small>` : ''}</div></div>
+        <div class="pc-stats"><span><b>${p.prompts}</b> prompts</span><span><b>${p.runs}</b> runs</span></div>
+        <div class="pc-foot"><button class="pin-btn small pc-open" data-id="${p.id}">Open dashboard →</button></div>
+      </div>`;
+    }).join('');
+    $$('.projcard', host).forEach((c) => c.onclick = (e) => { if (e.target.closest('button')) return; openProject(c.dataset.id); });
+    $$('.pc-open', host).forEach((b) => b.onclick = () => openProject(b.dataset.id));
+    wireActs(host);
+  } catch (e) { host.innerHTML = `<p class="no">${esc(e.message)}</p>`; }
+}
+async function renderHistory() {
+  const host = $('#historyOut'); if (!host) return;
+  host.innerHTML = '<p class="muted">Loading…</p>';
+  try { const { projects } = await api('/api/projects'); state.projects = projects;
+    if (!projects.length) { host.innerHTML = '<p class="muted">No history yet. Start a <b>New project</b>.</p>'; return; }
+    host.innerHTML = `<div class="histlist">${projects.map((p) => {
+      const dom = domOf(p.brandDomain);
+      return `<button class="histrow" data-id="${p.id}"><span class="hr-ic">${dom ? `<img src="${favicon(dom)}" alt="">` : 'J'}</span><span class="hr-main"><b>${esc(p.brandName || p.name)}</b><small>${p.prompts} prompts · ${p.runs} runs${dom ? ' · ' + esc(dom) : ''}</small></span><span class="hr-go">Open →</span></button>`;
+    }).join('')}</div>`;
+    $$('.histrow', host).forEach((b) => b.onclick = () => openProject(b.dataset.id));
+  } catch (e) { host.innerHTML = `<p class="no">${esc(e.message)}</p>`; }
+}
+function wireActs(root = document) {
+  $$('[data-act]', root).forEach((b) => { if (b._wired) return; b._wired = true; b.addEventListener('click', (e) => { e.preventDefault(); const a = b.dataset.act; if (a === 'new-project') startNewProject(); else if (a === 'projects') navTo('projects'); else if (a === 'history') navTo('history'); }); });
+}
+
 function ensureThread() {
   const t = $('#chatThread');
   if (t.dataset.started) return;
@@ -864,7 +1336,10 @@ function renderPrompts(bubble) {
   drawPrompts();
   $('#ppAddBtn', bubble).onclick = () => { const v = $('#ppAdd', bubble).value.trim(); if (!v) return; const id = 'p' + Date.now(); state.pick.prompts.push({ id, text: v, intent: 'commercial', keyword: '' }); state.pick.selected.add(id); $('#ppAdd', bubble).value = ''; drawPrompts(); };
   $('#ppAdd', bubble).addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); $('#ppAddBtn', bubble).click(); } });
-  $('#ppGo', bubble).onclick = () => stepReport(addBot());
+  $('#ppGo', bubble).onclick = () => {
+    if (state.setup) runReport(addBot(), [...(state.setup.models || [])]);
+    else stepReport(addBot());
+  };
 }
 function drawPrompts() {
   const b = state.pick.bubble, list = $('#ppList', b);
@@ -889,21 +1364,25 @@ async function savePickedPrompts() {
   const out = await api(`/api/projects/${state.project.id}/prompts`, { method: 'PUT', body: JSON.stringify({ prompts: chosen }) });
   state.project.prompts = out.prompts; return out.prompts;
 }
-async function stepReport(bubble) {
+function stepReport(bubble) { return runReport(bubble, REPORT_ENGINES); }
+async function runReport(bubble, models) {
   state.reportCardEl = bubble;
+  const want = new Set(models && models.length ? models : REPORT_ENGINES);
+  if (state.setup) state.setup.models = new Set(want);
   let prompts;
   try { prompts = await savePickedPrompts(); } catch (e) { bubble.innerHTML = `<span class="no">${esc(e.message)}</span>`; return; }
   if (!prompts.length) { bubble.innerHTML = `<div class="note warn">Select at least one prompt first.</div>`; return; }
-  updateNav();
+  updateNav(); renderSetupStrip();
   if (!aiState.configured && !REPORT_ENGINES.some((k) => state.project[ENGINE_FIELD[k]])) {
-    bubble.innerHTML = `<div class="note">To run live AI checks I need <b>DataForSEO</b> connected. <div class="toolbar"><button class="small" id="rpSet">Open settings</button><button class="ghost small" id="rpDemo">✨ Load demo instead</button></div></div>`;
-    $('#rpSet', bubble).onclick = openSettings; $('#rpDemo', bubble).onclick = loadDemo; return;
+    bubble.innerHTML = `<div class="note">The AI visibility engines aren't enabled on this workspace yet — your prompts are saved and ready. <div class="toolbar"><button class="ghost small" id="rpDemo">✨ Explore with demo data</button></div></div>`;
+    $('#rpDemo', bubble).onclick = loadDemo; return;
   }
   bubble.innerHTML = `<div class="note" id="rpNote"><span class="spin"></span> Asking the AI engines your ${prompts.length} prompts — this streams in live…</div>`;
   const note = (m) => { const el = $('#rpNote', bubble); if (el) el.innerHTML = m; };
-  if (aiState.configured) { note(`<span class="spin"></span> Google AI Overview…`); await aiovOnce((m) => note(m)); }
-  for (const seg of SUGGEST_SEGMENTS) { note(`<span class="spin"></span> Asking ${SEG_META[seg].label}…`); await trackEngineOnce(seg, (m) => note(m)); }
+  if (aiState.configured && want.has('ai_overview')) { note(`<span class="spin"></span> Google AI Overview…`); await aiovOnce((m) => note(m)); }
+  for (const seg of SUGGEST_SEGMENTS) { if (!want.has(seg)) continue; note(`<span class="spin"></span> Asking ${SEG_META[seg].label}…`); await trackEngineOnce(seg, (m) => note(m)); }
   renderComprehensive(bubble);
+  if (state.setup) { renderSetupStrip(); botSay(`✅ Your report is ready. Open the <button class="linkbtn" id="rpGoDash">dashboard →</button> for the full overview, competitors, Brand SOV, AEO and GEO.`); const g = $('#rpGoDash'); if (g) g.onclick = () => navTo('dashboard', 'overview'); }
 }
 function reportEngines() {
   return REPORT_ENGINES.map((k) => ({ key: k, label: TREND_LABEL[k], color: TREND_COLOR[k], data: state.project?.[ENGINE_FIELD[k]] })).filter((e) => e.data && Array.isArray(e.data.results) && e.data.results.length);
@@ -978,14 +1457,65 @@ function renderDetail(host, ui = state.detailUI) {
   const so = $('.rsort', host); if (so) so.onchange = () => { ui.sort = so.value; renderDetail(host, ui); };
   $$('.pmrow .pm-head', host).forEach((h) => h.onclick = () => h.closest('.pmrow').classList.toggle('open'));
 }
-function openDetail() {
+function openDetail(mode) {
   const ov = $('#detailOverlay');
   $('#detailTitle').textContent = `Detailed report — ${state.project?.brandName || domOf(state.project?.brandDomain) || ''}`;
-  $('#detailSub').textContent = 'Toggle an engine, search and sort across every answer.';
+  state.detailMode = mode || state.detailMode || 'answers';
   state.detailUI = { engine: 'all', q: '', sort: 'relevance' };
-  $('#detailBody').innerHTML = '<div class="inner"></div>';
-  renderDetail($('#detailBody .inner'), state.detailUI);
+  renderDetailMode();
   ov.classList.remove('hidden');
+}
+function renderDetailMode() {
+  const mode = state.detailMode;
+  $$('#detailTabs .otab').forEach((b) => b.classList.toggle('active', b.dataset.mode === mode));
+  $('#detailSub').textContent = mode === 'compare' ? 'Side-by-side visibility, engine by engine, against a competitor.' : 'Toggle an engine, search and sort across every answer.';
+  $('#detailBody').innerHTML = '<div class="inner"></div>';
+  if (mode === 'compare') renderCompare($('#detailBody .inner'));
+  else renderDetail($('#detailBody .inner'), state.detailUI);
+}
+// Tesseract/Otterly-style side-by-side brand comparison.
+function brandScoreBlock(fc, b) {
+  const engOrder = ['ai_overview', 'chat_gpt', 'perplexity', 'gemini', 'claude'];
+  const overall = fc.rate(fc.overall[b.name]) ?? 0;
+  const rows = engOrder.map((k) => {
+    const st = fc.perEngine[k]; if (!st) return '';
+    const r = fc.rate(st[b.name]);
+    const val = r == null ? 0 : r; const has = fc.engines.some((e) => e.key === k);
+    return `<div class="cmp-eng"><div class="ce-l">${esc(TREND_LABEL[k])}</div><div class="ce-track"><div class="ce-fill" style="width:${Math.max(val, 2)}%;background:${TREND_COLOR[k]}"></div></div><div class="ce-v">${has ? val + '%' : '—'}</div></div>`;
+  }).join('');
+  return `<div class="cmp-card ${b.isBrand ? 'you' : ''}">
+    <div class="cmp-head">${brandLabel(b)}</div>
+    <div class="cmp-score">${donut([{ label: 'score', value: overall, color: b.color }, { label: 'rest', value: Math.max(100 - overall, 0), color: 'var(--surface-3)' }], { size: 136, thick: 15, center: overall + '%' })}<div class="cmp-score-l">Visibility score</div></div>
+    <div class="cmp-engs">${rows}</div>
+  </div>`;
+}
+function renderCompare(host) {
+  const fc = buildFullComparison();
+  if (!fc.engines.length) { host.innerHTML = '<p class="muted">No engine results yet. Run the engines, or load demo data.</p>'; return; }
+  const you = fc.brands.find((b) => b.isBrand) || fc.brands[0];
+  const rivals = fc.brands.filter((b) => !b.isBrand);
+  if (!rivals.length) { host.innerHTML = '<p class="muted">No competitors tracked yet. Add competitors in your project setup to compare.</p>'; return; }
+  if (!state.compareUI.rival || !rivals.some((r) => r.name === state.compareUI.rival)) state.compareUI.rival = rivals[0].name;
+  const rival = fc.brands.find((b) => b.name === state.compareUI.rival) || rivals[0];
+  const picker = `<div class="cmp-picker"><label>Compare ${esc(you.name)} vs</label><select id="cmpRival">${rivals.map((r) => `<option value="${esc(r.name)}" ${r.name === rival.name ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</select></div>`;
+  const cards = `<div class="cmp-grid">${brandScoreBlock(fc, you)}${brandScoreBlock(fc, rival)}</div>`;
+
+  // Trend: you vs rival overall mention rate, if snapshots available
+  let trend = '';
+  const snaps = state.project.aiSnapshots;
+  if (snaps && snaps.length) {
+    const t = buildAiTrend(snaps, 'mentionRate');
+    if (t) trend = `<div class="viz"><h3>Visibility trends over time <span class="muted" style="font-weight:500">— your engines</span></h3>${legend(t.series.map((s) => ({ label: s.name, color: s.color, line: true })))}<div class="chartbox">${lineChart(t.series, t.xLabels)}</div></div>`;
+  }
+
+  // Per-engine comparison table
+  const engOrder = fc.engines.map((e) => e.key);
+  const row = (b) => `<tr${b.isBrand ? ' class="you-row"' : ''}><td>${brandLabel(b)}</td><td><b>${fc.rate(fc.overall[b.name]) ?? 0}%</b></td>${engOrder.map((k) => { const r = fc.rate(fc.perEngine[k][b.name]); return `<td>${r == null ? '—' : r + '%'}</td>`; }).join('')}</tr>`;
+  const table = `<div class="viz"><h3>Visibility score breakdown</h3><div style="overflow:auto"><table class="cmptbl"><thead><tr><th>Brand</th><th>Visibility</th>${engOrder.map((k) => `<th>${esc(TREND_LABEL[k])}</th>`).join('')}</tr></thead><tbody>${row(you)}${row(rival)}</tbody></table></div>
+    <p class="muted small" style="margin-top:8px">Visibility score = share of answers that name the brand, per engine. Higher is better.</p></div>`;
+
+  host.innerHTML = picker + cards + trend + table;
+  const sel = $('#cmpRival', host); if (sel) sel.onchange = () => { state.compareUI.rival = sel.value; renderCompare(host); };
 }
 
 /* ── Wiring ──────────────────────────────────────────────────────────────────── */
@@ -1002,10 +1532,26 @@ $('#chatForm').addEventListener('submit', (e) => { e.preventDefault(); const v =
 $('#chatInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('#chatForm').requestSubmit(); } });
 $('#chatInput').addEventListener('input', (e) => autosize(e.target));
 $$('#quickChips .qchip').forEach((b) => b.onclick = () => setChip(b.dataset.chip));
-$('#chatThread').addEventListener('click', (e) => { const b = e.target.closest('.exbtn'); if (b) handleSubmit(b.dataset.ex); });
+$('#chatThread').addEventListener('click', (e) => {
+  const ex = e.target.closest('.exbtn'); if (ex) { handleSubmit(ex.dataset.ex); return; }
+  const act = e.target.closest('[data-act]');
+  if (act) { e.preventDefault(); const a = act.dataset.act; if (a === 'new-project') startNewProject(); else if (a === 'projects') navTo('projects'); else if (a === 'history') navTo('history'); }
+});
 
-$$('[data-nav]').forEach((b) => b.addEventListener('click', (e) => { e.preventDefault(); navTo(b.dataset.nav); }));
-$('#newChatBtn').onclick = () => navTo('chat');
+$$('[data-nav]').forEach((b) => b.addEventListener('click', (e) => {
+  if (e.target.closest('#dashGroupToggle')) { e.preventDefault(); e.stopPropagation(); $('#dashGroup').classList.toggle('open'); return; }
+  e.preventDefault();
+  if (b.dataset.dash) navTo(b.dataset.nav, b.dataset.dash); else navTo(b.dataset.nav);
+}));
+// Dashboard sub-nav (top-of-view tabs)
+$$('#dashSubnav button').forEach((b) => b.onclick = () => navDash(b.dataset.dash));
+// Detail overlay tabs (Answers / Comparison)
+$$('#detailTabs .otab').forEach((b) => b.onclick = () => { state.detailMode = b.dataset.mode; renderDetailMode(); });
+// Entry-point actions (New project / All projects / History) anywhere in the DOM
+wireActs(document);
+// Top-bar project switcher
+$('#projSwitch').onclick = (e) => { e.stopPropagation(); toggleProjMenu(); };
+document.addEventListener('click', (e) => { if (!e.target.closest('.projswitch-wrap')) closeProjMenu(); });
 $('#sidebarToggle').onclick = () => { state.sidebarCollapsed = !state.sidebarCollapsed; $('#appshell').classList.toggle('collapsed', state.sidebarCollapsed); };
 $('#sidebarOpen').onclick = () => { $('#appshell').classList.add('mobile-open'); $('#sideScrim').classList.add('show'); };
 $('#sideScrim').onclick = () => { $('#appshell').classList.remove('mobile-open'); $('#sideScrim').classList.remove('show'); };
@@ -1051,4 +1597,6 @@ $('#geminiGoBtn').onclick = () => runLlm('gemini');
   loadDfsStatus(); loadSemStatus();
   await loadRecent();
   navTo('chat');
+  // First-run → open the guided setup straight away; returning users land on the hero.
+  if (!state.projects.length) startNewProject();
 })();

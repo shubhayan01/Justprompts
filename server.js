@@ -8,6 +8,7 @@ import * as store from './src/store.js';
 import { crawlSite, extractKeywords, brandFromDomain, domainOf, normalizeUrl } from './src/crawl.js';
 import { refineKeywords, extractSiteKeywords } from './src/keywords.js';
 import { generatePrompts } from './src/prompts.js';
+import { discoverCompetitors } from './src/competitors.js';
 import { trackProject } from './src/track.js';
 import { computeScore, recommend } from './src/score.js';
 import { trackRanks, validateDfs, defaultTrackedKeywords, snapshotOf } from './src/ranktrack.js';
@@ -248,6 +249,46 @@ app.get('/api/projects/:id/scan', async (req, res) => {
   }
   res.end();
 });
+
+// Auto-discover direct competitors for a project (LLM-based). Does a quick
+// homepage crawl for context when the project hasn't been fully scanned yet,
+// then saves any new competitors onto the project.
+app.post('/api/projects/:id/competitors/discover', wrap(async (req, res) => {
+  const project = await store.getProject(req.params.id);
+  if (!project) return fail(res, 404, 'not found');
+  const count = Math.min(Math.max(Number(req.body?.count) || 5, 1), 8);
+
+  let keywords = (project.keywords && project.keywords.length ? project.keywords : project.rawKeywords) || [];
+  let themes = project.themes || [];
+  let context = '';
+  // When we don't yet have mined keywords, grab a little homepage context.
+  if (!keywords.length && project.brandDomain) {
+    try {
+      const pages = await crawlSite(normalizeUrl(project.brandDomain), { maxPages: 5 });
+      context = pages.filter((p) => p.ok).slice(0, 5)
+        .map((p) => `${p.title || ''} — ${(p.description || '').slice(0, 140)} ${(p.headings || []).slice(0, 6).join(' / ')}`)
+        .join('\n');
+      const raw = extractKeywords(pages, 200);
+      if (raw.length) keywords = raw;
+    } catch { /* discovery still works from brand + domain alone */ }
+  }
+
+  const out = await discoverCompetitors({
+    brandName: project.brandName || brandFromDomain(project.brandDomain || ''),
+    domain: project.brandDomain,
+    keywords, themes, context, count,
+  });
+
+  if (out.competitors.length) {
+    await store.mutate(project.id, (p) => {
+      p.competitors = p.competitors || [];
+      const have = new Set(p.competitors.map((c) => domainOf(c.domain)));
+      for (const c of out.competitors) { const d = domainOf(c.domain); if (d && !have.has(d)) { p.competitors.push(c); have.add(d); } }
+    });
+  }
+  const updated = await store.getProject(req.params.id);
+  ok(res, { competitors: updated.competitors || [], discovered: out.competitors, source: out.source, error: out.error });
+}));
 
 app.post('/api/projects/:id/keywords/refine', wrap(async (req, res) => {
   const project = await store.getProject(req.params.id);

@@ -30,6 +30,12 @@
   <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4-4"/></symbol>
   <symbol id="i-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.5 12.5 20 3M16 7l3 3M14 9l2 2"/></symbol>
   <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h6a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M12 3a9 9 0 0 1 9 9h-9z"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 2.5 15 0 18M12 3c-2.5 2.5-2.5 15 0 18"/></symbol>
+  <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M8 14h.01M16 14h.01M9 18h6"/><path d="M2 13v2M22 13v2"/></symbol>
 </defs></svg>
 
 <div class="appshell" id="appshell">
@@ -37,27 +43,49 @@
   <!-- ── Sidebar ─────────────────────────────────────────────────────────── -->
   <aside class="sidebar" id="sidebar">
     <div class="side-top">
-      <a class="side-brand" href="#" data-nav="chat" title="JustPrompt">
+      <a class="side-brand" href="#" data-act="new-project" title="JustPrompt">
         <span class="logo">J</span>
         <span class="bt"><strong>JustPrompt</strong><small>AI visibility</small></span>
       </a>
       <button class="side-collapse" id="sidebarToggle" title="Collapse sidebar" aria-label="Collapse sidebar"><svg class="ico"><use href="#i-collapse"/></svg></button>
     </div>
 
-    <button class="newchat" data-nav="chat" id="newChatBtn"><span class="ic"><svg class="ico"><use href="#i-plus"/></svg></span><span class="lb">New analysis</span></button>
+    <button class="newchat" id="newChatBtn" data-act="new-project"><span class="ic"><svg class="ico"><use href="#i-plus"/></svg></span><span class="lb">New project</span></button>
 
-    <nav class="side-nav" aria-label="Sections">
-      <button class="navitem" data-nav="chat"><span class="ic"><svg class="ico"><use href="#i-chat"/></svg></span><span class="lb">Chat</span></button>
-      <button class="navitem" data-nav="keywords"><span class="ic"><svg class="ico"><use href="#i-rank"/></svg></span><span class="lb">Keyword ranking</span><span class="rdot"></span></button>
-      <button class="navitem" data-nav="prompts"><span class="ic"><svg class="ico"><use href="#i-track"/></svg></span><span class="lb">Prompt tracking</span><span class="rdot"></span></button>
-      <button class="navitem" data-nav="competitors"><span class="ic"><svg class="ico"><use href="#i-vs"/></svg></span><span class="lb">Competitor analysis</span><span class="rdot"></span></button>
-      <button class="navitem" data-nav="dashboard"><span class="ic"><svg class="ico"><use href="#i-dash"/></svg></span><span class="lb">Dashboard</span><span class="rdot"></span></button>
-    </nav>
+    <div class="side-scrollarea">
+      <nav class="side-nav" aria-label="Sections">
 
-    <div class="side-recent">
-      <div class="side-label"><span class="lb">Recent projects</span></div>
-      <div id="navRecent" class="recent-list"></div>
+        <!-- Dashboard group -->
+        <div class="navgroup open" id="dashGroup">
+          <button class="navitem grouphead" data-nav="dashboard" data-dash="overview">
+            <span class="ic"><svg class="ico"><use href="#i-dash"/></svg></span>
+            <span class="lb">Dashboard</span>
+            <span class="rdot"></span>
+            <span class="gtoggle" id="dashGroupToggle" role="button" aria-label="Toggle"><span class="gcaret">▸</span></span>
+          </button>
+          <div class="subnav" id="dashSubnavSide">
+            <button class="subitem" data-nav="dashboard" data-dash="overview"><svg class="ico"><use href="#i-dash"/></svg><span>Overview</span></button>
+            <button class="subitem" data-nav="dashboard" data-dash="competitors"><svg class="ico"><use href="#i-vs"/></svg><span>Competitors</span></button>
+            <button class="subitem" data-nav="dashboard" data-dash="sov"><svg class="ico"><use href="#i-pie"/></svg><span>Brand SOV</span></button>
+            <button class="subitem" data-nav="dashboard" data-dash="aeo"><svg class="ico"><use href="#i-globe"/></svg><span>AEO</span></button>
+            <button class="subitem" data-nav="dashboard" data-dash="geo"><svg class="ico"><use href="#i-robot"/></svg><span>GEO</span></button>
+          </div>
+        </div>
+
+        <!-- Jump directly -->
+        <div class="side-label jump-label"><span class="lb"><svg class="ico jlico"><use href="#i-bolt"/></svg> Jump directly</span></div>
+        <button class="navitem" data-nav="prompts"><span class="ic"><svg class="ico"><use href="#i-track"/></svg></span><span class="lb">Track prompts</span><span class="rdot"></span></button>
+        <button class="navitem" data-nav="keywords"><span class="ic"><svg class="ico"><use href="#i-rank"/></svg></span><span class="lb">Track keywords</span><span class="rdot"></span></button>
+        <button class="navitem" data-nav="competitors"><span class="ic"><svg class="ico"><use href="#i-vs"/></svg></span><span class="lb">Competitor analysis</span><span class="rdot"></span></button>
+      </nav>
+
+      <div class="side-recent">
+        <div class="side-label"><span class="lb">Chat history</span></div>
+        <div id="navRecent" class="recent-list"></div>
+      </div>
     </div>
+
+    <button class="navitem allproj" data-nav="projects"><span class="ic"><svg class="ico"><use href="#i-folder"/></svg></span><span class="lb">All projects</span></button>
 
     <div class="side-foot">
       <button class="footbtn" id="pdfBtn" title="Download the full project report as one PDF"><span class="ic"><svg class="ico"><use href="#i-download"/></svg></span><span class="lb">PDF report</span></button>
@@ -71,14 +99,23 @@
 
     <div class="mainbar">
       <button class="iconbtn only-mobile" id="sidebarOpen" aria-label="Open menu"><svg class="ico"><use href="#i-menu"/></svg></button>
-      <div class="crumb" id="crumb">New analysis</div>
+      <div class="projswitch-wrap">
+        <button class="projswitch" id="projSwitch" aria-haspopup="true" aria-expanded="false">
+          <span class="ps-ic" id="projSwitchIc">J</span>
+          <span class="ps-name" id="projSwitchName">Select a project</span>
+          <svg class="ico ps-caret"><use href="#i-collapse"/></svg>
+        </button>
+        <div class="projmenu hidden" id="projMenu" role="menu"></div>
+      </div>
+      <div class="crumb" id="crumb"></div>
       <div class="spacer"></div>
-      <div class="brandchip" id="brandChip"></div>
+      <div class="brandchip hidden" id="brandChip"></div>
     </div>
 
-    <!-- CHAT VIEW -->
+    <!-- CHAT / SETUP VIEW -->
     <section class="view active" id="view-chat">
       <div class="chatwrap">
+        <div id="setupStrip" class="setup-strip hidden"></div>
         <div class="chatthread" id="chatThread"></div>
         <div class="composer-dock">
           <form class="composer" id="chatForm" autocomplete="off">
@@ -93,6 +130,22 @@
           </div>
         </div>
       </div>
+    </section>
+
+    <!-- DASHBOARD VIEW (Overview / Competitors / Brand SOV / AEO / GEO) -->
+    <section class="view" id="view-dashboard">
+      <div class="viewhead">
+        <h1 id="dashTitle">Dashboard</h1>
+        <p class="muted" id="dashSub">Your AI visibility at a glance — how every assistant and Google see you right now, and how it trends over time.</p>
+      </div>
+      <div class="dash-subnav" id="dashSubnav">
+        <button data-dash="overview">Overview</button>
+        <button data-dash="competitors">Competitors</button>
+        <button data-dash="sov">Brand SOV</button>
+        <button data-dash="aeo">AEO</button>
+        <button data-dash="geo">GEO</button>
+      </div>
+      <div id="dashHost"><p class="muted">No data yet. Start a <b>New project</b>, or load demo data from <b>Settings</b>.</p></div>
     </section>
 
     <!-- KEYWORD RANKING VIEW -->
@@ -170,13 +223,23 @@
       <div class="panel"><div id="compareOut"><p class="muted">No comparison yet. Run the engines from <b>Prompt tracking</b> — or load demo data from <b>Settings</b>.</p></div></div>
     </section>
 
-    <!-- DASHBOARD VIEW -->
-    <section class="view" id="view-dashboard">
+    <!-- ALL PROJECTS VIEW -->
+    <section class="view" id="view-projects">
       <div class="viewhead">
-        <h1>Dashboard</h1>
-        <p class="muted">Your AI visibility at a glance — how every assistant and Google see you right now, and how it trends over time.</p>
+        <h1>All projects</h1>
+        <p class="muted">Every brand you track. Open one to jump into its dashboard, or start a new project.</p>
       </div>
-      <div class="panel"><div id="overviewOut"><p class="muted">No data yet. Run the AI engines, or load demo data from <b>Settings</b>.</p></div></div>
+      <div class="toolbar" style="max-width:1060px;margin:0 auto 18px"><button class="pin-btn" data-act="new-project">＋ New project</button></div>
+      <div id="projectsOut" class="proj-grid"></div>
+    </section>
+
+    <!-- HISTORY VIEW -->
+    <section class="view" id="view-history">
+      <div class="viewhead">
+        <h1>Chat history</h1>
+        <p class="muted">Your recent analyses, newest first. Pick one up where you left off.</p>
+      </div>
+      <div class="panel"><div id="historyOut"><p class="muted">No history yet.</p></div></div>
     </section>
 
   </main>
@@ -188,6 +251,10 @@
 <div id="detailOverlay" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Detailed report">
   <div class="overlay-head">
     <div><b id="detailTitle">Detailed report</b><div class="muted small" id="detailSub"></div></div>
+    <div class="overlay-tabs" id="detailTabs">
+      <button class="otab active" data-mode="answers">Answers</button>
+      <button class="otab" data-mode="compare">Comparison</button>
+    </div>
     <button id="detailClose" class="btn-x" aria-label="Close">✕ Close</button>
   </div>
   <div class="overlay-body" id="detailBody"></div>
@@ -212,7 +279,7 @@
         </div>
       </div>
 
-      <div class="setgroup">
+      <div class="setgroup hidden">
         <h3>DataForSEO <span class="muted small">— AI Overview, ChatGPT, Gemini &amp; Google rank</span></h3>
         <div id="dfsConnBar" class="hint" style="margin:6px 0"></div>
         <p class="muted small">Basic-auth <b>login + password</b>. Get them at <a href="https://app.dataforseo.com/api-access" target="_blank" rel="noopener">app.dataforseo.com/api-access</a>.</p>
@@ -256,7 +323,7 @@
         <div class="toolbar"><button id="saveAiCfgBtn" class="small">Save AI settings</button><span id="aiCfgStatus" class="muted small"></span></div>
       </div>
 
-      <div class="setgroup">
+      <div class="setgroup hidden">
         <h3>LLM provider keys <span class="muted small">— analysis &amp; prompt generation</span></h3>
         <p class="muted small">Saved in <b>this browser</b> and sent to the server (memory only). Free Groq key: <a href="https://console.groq.com/keys" target="_blank" rel="noopener">console.groq.com/keys</a>.</p>
         <div class="row">
@@ -276,7 +343,7 @@
         <div class="toolbar"><button id="saveKeysBtn">Save keys</button><button id="clearKeysBtn" class="ghost small">Clear saved</button><span id="keysStatus" class="muted small"></span></div>
       </div>
 
-      <div class="setgroup">
+      <div class="setgroup hidden">
         <h3>Semrush API key</h3>
         <div id="semConnBarModal" class="hint" style="margin:6px 0"></div>
         <p class="muted small">A single v4 <b>Apikey</b> token (starts <code>semrtkn-pat-…</code>). <a href="https://www.semrush.com/accounts/api-keys/active" target="_blank" rel="noopener">semrush.com/accounts/api-keys</a>.</p>
@@ -292,6 +359,7 @@
 <div id="aiovOut" class="hidden"></div>
 <div id="gptOut" class="hidden"></div>
 <div id="geminiOut" class="hidden"></div>
+<div id="overviewOut" class="hidden"></div>
 
 <!-- Lightbox for AI Overview screenshots -->
 <div id="shotLightbox" class="lightbox hidden"><img id="shotLightboxImg" alt="SERP screenshot"></div>

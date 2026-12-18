@@ -27,7 +27,7 @@ export async function generatePrompts({ brandName, keywords, themes = [], count 
     return { prompts, source: 'heuristic' };
   }
 
-  const system = `You generate realistic end-user prompts for GEO (Generative Engine Optimization) tracking. These are natural questions real buyers type into AI assistants (ChatGPT, Perplexity, Gemini) when researching or buying — NOT keywords, NOT branded queries. Favour prompts where an AI would naturally name/recommend specific companies, tools or brands (comparison, "best X", "recommend", "alternatives"), because those are where a brand can win or lose visibility. Do NOT mention the brand name in the prompts — we want to see if the engine surfaces it unprompted.`;
+  const system = `You generate realistic end-user prompts for GEO (Generative Engine Optimization) tracking. These are natural, grammatical questions a real buyer would type into an AI assistant (ChatGPT, Perplexity, Gemini) when researching or choosing a provider — NOT keyword strings, NOT branded queries, NOT nonsense. Every prompt must read like a complete, sensible sentence a human would actually ask. Favour prompts where an AI would naturally name or recommend specific companies, tools or brands (e.g. "best X for Y", "top X companies", "recommend", "alternatives to", "which X should I use"), because those are where a brand wins or loses visibility. Rules: do NOT mention the brand's own name; do NOT produce duplicates or near-duplicates; do NOT output a prompt that is just a keyword with a word bolted on; skip any keyword that doesn't make a sensible question rather than forcing it. Keep each prompt under 120 characters.`;
 
   const user = `Brand context: ${brandName || '(a company)'}
 Themes: ${themes.map((t) => t.name).join(', ') || '(none)'}
@@ -39,8 +39,20 @@ Rank so the most commercially valuable, brand-surfacing prompts come first.`;
 
   try {
     const out = await analyzeJSON(system, user, { temperature: 0.6 });
+    const seen = new Set();
+    const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
     const prompts = (out.prompts || [])
-      .filter((p) => p && p.text)
+      .map((p) => ({ ...p, text: clean(p && p.text) }))
+      .filter((p) => {
+        if (!p.text) return false;
+        // Drop degenerate prompts: too short, no spaces (bare keyword), or dupes.
+        if (p.text.length < 12) return false;
+        if (!/\s/.test(p.text)) return false;
+        const key = p.text.toLowerCase().replace(/[^a-z0-9 ]/g, '');
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      })
       .slice(0, count)
       .map((p, i) => ({
         id: 'p' + i,
