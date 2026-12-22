@@ -391,9 +391,12 @@ async function loadModels() {
 /* ── Google rank tracking + Semrush ──────────────────────────────────────────── */
 function renderDfsBanner(d) {
   rankState.configured = d.configured; aiState.configured = aiState.configured || d.configured;
-  // DataForSEO is managed by Justwords (server-side env) — never ask the user for credentials.
-  const html = d.configured ? `<b>✓ AI visibility engines ready.</b> <span class="muted">Managed by Justwords.</span>` : `<b>AI visibility engines aren't enabled on this workspace yet.</b> <span class="muted">Contact Justwords, or load demo data from Settings to explore.</span>`;
-  for (const id of ['#rankConnBar']) { const bar = $(id); if (bar) { bar.className = 'hint'; bar.innerHTML = html; } }
+  // DataForSEO is managed by Justwords (server-side env / admin panel) — never ask end users.
+  const userMsg = d.configured ? `<b>✓ AI visibility engines ready.</b> <span class="muted">Managed by Justwords.</span>` : `<b>AI visibility engines aren't enabled on this workspace yet.</b> <span class="muted">Contact Justwords, or load demo data from Settings to explore.</span>`;
+  const bar = $('#rankConnBar'); if (bar) { bar.className = 'hint'; bar.innerHTML = userMsg; }
+  // Admin-only detailed status.
+  const adminMsg = d.configured ? `<b>✓ DataForSEO connected</b> <span class="muted">(${esc(d.login || 'account')}, ${d.source})</span> — live checks ready for all users.` : `<b>Not connected.</b> Add the DataForSEO login &amp; password below to enable AI Overview, ChatGPT, Gemini &amp; Google rank tracking for everyone.`;
+  const abar = $('#dfsConnBar'); if (abar) { abar.className = 'hint'; abar.innerHTML = adminMsg; }
 }
 async function loadDfsStatus() { try { renderDfsBanner(await api('/api/dataforseo')); } catch {} }
 async function loadRanks() {
@@ -549,8 +552,32 @@ function downloadReport() {
 }
 
 /* ── Settings modal ──────────────────────────────────────────────────────────── */
-function openSettings() { $('#settingsModal').classList.remove('hidden'); }
+function openSettings() { setAdminMode(false); $('#settingsTitle').textContent = 'Settings'; $('#settingsModal').classList.remove('hidden'); }
 function closeSettings() { $('#settingsModal').classList.add('hidden'); }
+
+/* ── Admin gate (connect data providers) ─────────────────────────────────────── */
+function setAdminMode(on) { document.body.classList.toggle('admin-on', !!on); if (on) sessionStorage.setItem('jp_admin', '1'); }
+function adminUnlocked() { return sessionStorage.getItem('jp_admin') === '1'; }
+async function openAdmin() {
+  // Already unlocked this session → straight in.
+  if (adminUnlocked()) return showAdmin();
+  let required = false;
+  try { required = (await api('/api/admin')).required; } catch {}
+  if (required) {
+    const code = window.prompt('Enter the Justwords admin passcode:');
+    if (code == null) return; // cancelled
+    try { await api('/api/admin/auth', { method: 'POST', body: JSON.stringify({ passcode: code }) }); }
+    catch (e) { alert(e.message || 'Incorrect passcode.'); return; }
+  }
+  showAdmin();
+}
+function showAdmin() {
+  setAdminMode(true);
+  $('#settingsTitle').textContent = 'Admin · data providers';
+  $('#settingsModal').classList.remove('hidden');
+  // Refresh the connection status + prefill any session-saved keys.
+  fillKeyInputs(); loadDfsStatus(); loadSemStatus();
+}
 
 /* ── Sidebar / navigation / project loading ──────────────────────────────────── */
 const VIEW_TITLE = { chat: 'New project', keywords: 'Keyword ranking', prompts: 'Prompt tracking', competitors: 'Competitor analysis', dashboard: 'Dashboard', projects: 'All projects', history: 'Chat history' };
@@ -977,27 +1004,36 @@ function wizardBasics() {
 function wizardCompetitors() {
   const card = addBot(`<div class="stepcard"><div class="sc-head"><span class="t">⚔️ Competitors</span><span class="c">Step 2 of 4</span></div>
     <div class="sc-body">
-      <p class="muted small" style="margin:0 0 10px">Enter your <b>top 5 direct competitors</b> (one per line) — or let AI find them for you.</p>
+      <p class="muted small" style="margin:0 0 10px">Enter your <b>top 5 direct competitors</b> (one per line), or let AI find them. <b>Leave it blank and we'll auto-fetch them for you</b> when you continue.</p>
       <textarea id="wzComp" rows="5" placeholder="competitor-one.com&#10;competitor-two.com"></textarea>
       <div class="toolbar" style="margin-top:10px"><button class="ghost small" id="wzFind">✨ Let AI find my competitors</button><span id="wzFindStatus" class="muted small"></span></div>
     </div>
     <div class="sc-foot"><span class="grow"></span><button class="pin-btn" id="wzNext2">Next: choose AI engines →</button></div></div>`);
-  $('#wzFind', card).onclick = async () => {
-    const btn = $('#wzFind', card); btn.disabled = true; $('#wzFindStatus', card).innerHTML = '<span class="spin"></span> finding competitors…';
+  // Shared discovery routine — used by the button AND auto-triggered on Next when
+  // the box is left empty ("if left empty, auto-fetch competitors").
+  async function discover() {
+    const find = $('#wzFind', card), next = $('#wzNext2', card);
+    find.disabled = true; next.disabled = true;
+    $('#wzFindStatus', card).innerHTML = '<span class="spin"></span> finding your competitors…';
     try {
       const d = await api(`/api/projects/${state.project.id}/competitors/discover`, { method: 'POST', body: JSON.stringify({ count: 5 }) });
       state.project.competitors = d.competitors || state.project.competitors;
       const found = d.discovered || [];
       if (found.length) {
         const ta = $('#wzComp', card); const existing = ta.value.split('\n').map((s) => s.trim()).filter(Boolean);
-        const merged = [...new Set([...existing, ...found.map((c) => c.domain)])];
-        ta.value = merged.join('\n');
-        $('#wzFindStatus', card).innerHTML = `<span class="chk">✓ found ${found.length}</span>`;
-      } else { $('#wzFindStatus', card).innerHTML = `<span class="muted">Couldn't auto-find any — add them manually.</span>`; }
-    } catch (e) { $('#wzFindStatus', card).innerHTML = `<span class="no">${esc(e.message)}</span>`; }
-    btn.disabled = false;
-  };
+        ta.value = [...new Set([...existing, ...found.map((c) => c.domain)])].join('\n');
+        $('#wzFindStatus', card).innerHTML = `<span class="chk">✓ found ${found.length} — edit the list if you like</span>`;
+      } else {
+        $('#wzFindStatus', card).innerHTML = `<span class="muted">Couldn't auto-find competitors for this site — add a few manually, or continue without.</span>`;
+      }
+      return found.length;
+    } catch (e) { $('#wzFindStatus', card).innerHTML = `<span class="no">${esc(e.message)}</span>`; return 0; }
+    finally { find.disabled = false; next.disabled = false; }
+  }
+  $('#wzFind', card).onclick = discover;
   $('#wzNext2', card).onclick = async () => {
+    // Nothing typed → auto-fetch first, then use whatever we found.
+    if (!$('#wzComp', card).value.trim()) await discover();
     const vals = $('#wzComp', card).value.split('\n').map((s) => s.trim()).filter(Boolean).slice(0, 8);
     const comps = vals.map((v) => ({ domain: domOf(v), name: domOf(v).split('.')[0] }));
     state.setup.competitors = comps;
@@ -1558,6 +1594,7 @@ $('#sideScrim').onclick = () => { $('#appshell').classList.remove('mobile-open')
 
 $('#pdfBtn').onclick = downloadReport;
 $('#settingsBtn').onclick = openSettings;
+$('#adminBtn').onclick = openAdmin;
 $('#settingsClose').onclick = closeSettings;
 $('#settingsBackdrop').onclick = closeSettings;
 $('#detailClose').onclick = () => $('#detailOverlay').classList.add('hidden');

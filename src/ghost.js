@@ -57,6 +57,8 @@ async function getContext() {
   return _ctxPromise;
 }
 
+
+
 export async function closeGhost() {
   try { await _ctx?.close(); } catch {}
   _ctx = null;
@@ -80,6 +82,8 @@ async function scrape({ target, prompt }) {
     try { await page.close(); } catch {}
   }
 }
+
+
 
 // ── ChatGPT (chatgpt.com) ────────────────────────────────────────────────────
 async function scrapeChatGPT(page, prompt) {

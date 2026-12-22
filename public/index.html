@@ -90,6 +90,7 @@
     <div class="side-foot">
       <button class="footbtn" id="pdfBtn" title="Download the full project report as one PDF"><span class="ic"><svg class="ico"><use href="#i-download"/></svg></span><span class="lb">PDF report</span></button>
       <button class="footbtn" id="settingsBtn" title="API keys &amp; settings"><span class="ic"><svg class="ico"><use href="#i-gear"/></svg></span><span class="lb">Settings</span></button>
+      <button class="footbtn" id="adminBtn" title="Admin — connect data providers for the whole workspace"><span class="ic"><svg class="ico"><use href="#i-gear"/></svg></span><span class="lb">Admin</span></button>
       <div id="engineStatus" class="side-engines"><span class="muted small">Checking engines…</span></div>
     </div>
   </aside>
@@ -264,7 +265,7 @@
 <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" aria-label="Settings">
   <div class="modal-backdrop" id="settingsBackdrop"></div>
   <div class="modal-card">
-    <div class="modal-head"><h2>Settings</h2><button id="settingsClose" class="btn-x" aria-label="Close">✕</button></div>
+    <div class="modal-head"><h2 id="settingsTitle">Settings</h2><button id="settingsClose" class="btn-x" aria-label="Close">✕</button></div>
     <div class="modal-body">
 
       <div class="setgroup">

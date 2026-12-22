@@ -2,7 +2,7 @@ import express from 'express';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { PORT, engineStatus, resolveAnalysisModel, anyKeyPresent, ENGINES, KEY_NAMES, getKeys, setKeys, keySources, ghostEnabled, setGhost, setDfs, dfsConfigured, dfsSource, dfsLoginMasked, setSemrush, semrushConfigured, semrushSource, semrushKeyMasked } from './src/config.js';
+import { PORT, engineStatus, resolveAnalysisModel, anyKeyPresent, ENGINES, KEY_NAMES, getKeys, setKeys, keySources, ghostEnabled, setGhost, setDfs, dfsConfigured, dfsSource, dfsLoginMasked, setSemrush, semrushConfigured, semrushSource, semrushKeyMasked, adminPasscodeRequired, checkAdminPasscode } from './src/config.js';
 import { pickModel, clearModelCache } from './src/models.js';
 import * as store from './src/store.js';
 import { crawlSite, extractKeywords, brandFromDomain, domainOf, normalizeUrl } from './src/crawl.js';
@@ -112,6 +112,13 @@ app.post('/api/keys', (req, res) => {
   clearModelCache(); // re-discover models with the new key(s)
   ok(res, { sources: keySources() });
 });
+
+// ── Admin gate (protects the credential forms) ─────────────────────────────────
+app.get('/api/admin', (req, res) => ok(res, { required: adminPasscodeRequired() }));
+app.post('/api/admin/auth', wrap(async (req, res) => {
+  if (!checkAdminPasscode(req.body?.passcode)) return fail(res, 401, 'Incorrect passcode.');
+  ok(res, { admin: true });
+}));
 
 // ── DataForSEO credentials (Google keyword rank tracking) ──────────────────────
 app.get('/api/dataforseo', (req, res) => ok(res, {

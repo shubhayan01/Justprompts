@@ -49,6 +49,8 @@ async function postJSON(url, { headers, body, timeout = TIMEOUT_MS, retries = 3 
   }
 }
 
+
+
 // ── OpenAI-compatible providers ──────────────────────────────────────────────
 const OPENAI_COMPAT = {
   openrouter: { base: 'https://openrouter.ai/api/v1', key: () => getKeys().OPENROUTER_API_KEY,
@@ -57,6 +59,8 @@ const OPENAI_COMPAT = {
   openai:     { base: 'https://api.openai.com/v1', key: () => getKeys().OPENAI_API_KEY },
   perplexity: { base: 'https://api.perplexity.ai', key: () => getKeys().PERPLEXITY_API_KEY },
 };
+
+
 
 async function chatOpenAICompat(providerName, { model, messages, temperature = 0.4, json = false }) {
   const cfg = OPENAI_COMPAT[providerName];
@@ -77,6 +81,8 @@ async function chatOpenAICompat(providerName, { model, messages, temperature = 0
       data = await postJSON(url, { headers, body: { model, messages: msgs, temperature } });
     } else throw e;
   }
+
+  
   const text = data?.choices?.[0]?.message?.content ?? '';
   // Perplexity (and OpenRouter-routed Perplexity) return a top-level citations array.
   const citations = normaliseCitations(data?.citations || data?.choices?.[0]?.message?.citations);

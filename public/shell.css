@@ -563,3 +563,10 @@ input.shake{animation:shake .4s}
 .pm-add:hover{background:var(--accent-soft);filter:none}
 .pm-add .ico{width:16px;height:16px}
 .mainbar .crumb{color:var(--ink-soft);font-weight:600;font-size:.9rem}
+
+/* ── Admin gate ─────────────────────────────────────────────────────────────── */
+.admin-only{display:none}
+body.admin-on .admin-only{display:block}
+.admin-banner{background:var(--grad-soft);border:1px solid var(--accent-ring);border-radius:15px;padding:13px 15px;margin-bottom:18px}
+.admin-banner b{font-size:.95rem}
+#adminBtn .ic .ico{color:var(--y-700)}

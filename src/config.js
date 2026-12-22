@@ -20,6 +20,15 @@ export const KEY_NAMES = ['OPENROUTER_API_KEY', 'GEMINI_API_KEY', 'GROQ_API_KEY'
 const ENV_KEYS = Object.fromEntries(KEY_NAMES.map((k) => [k, env(k)]));
 const overrides = {};
 
+// ── Admin gate ────────────────────────────────────────────────────────────────
+// Optional passcode that protects the in-app Admin panel. Blank = opens freely.
+const ADMIN_PASSCODE = env('ADMIN_PASSCODE');
+export function adminPasscodeRequired() { return !!ADMIN_PASSCODE; }
+export function checkAdminPasscode(passcode) {
+  if (!ADMIN_PASSCODE) return true;
+  return (passcode ?? '').toString() === ADMIN_PASSCODE;
+}
+
 export function getKeys() {
   const out = { ...ENV_KEYS };
   for (const k of KEY_NAMES) if (overrides[k]) out[k] = overrides[k];
