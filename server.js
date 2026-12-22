@@ -121,8 +121,15 @@ app.post('/api/admin/auth', wrap(async (req, res) => {
 }));
 
 // ── DataForSEO credentials (Google keyword rank tracking) ──────────────────────
-app.get('/api/dataforseo', (req, res) => ok(res, {
-  configured: dfsConfigured(), source: dfsSource(), login: dfsLoginMasked(),
+// Cache the last-validated DataForSEO account (balance etc.) so the sidebar can
+// show remaining credits without spending an extra validation call each load.
+let dfsAccountCache = null;
+app.get('/api/dataforseo', wrap(async (req, res) => {
+  // Lazily validate once when configured but we have no cached balance yet.
+  if (dfsConfigured() && !dfsAccountCache) {
+    try { dfsAccountCache = await validateDfs(); } catch { /* leave null */ }
+  }
+  ok(res, { configured: dfsConfigured(), source: dfsSource(), login: dfsLoginMasked(), account: dfsAccountCache });
 }));
 
 app.post('/api/dataforseo', wrap(async (req, res) => {
@@ -130,11 +137,12 @@ app.post('/api/dataforseo', wrap(async (req, res) => {
   // Accept login/password (or email as an alias for login).
   if ('login' in b || 'email' in b || 'password' in b) {
     setDfs({ login: b.login ?? b.email, password: b.password });
+    dfsAccountCache = null; // credentials changed → re-validate
   }
   // Validate against the account so the UI can confirm it works + show balance.
   let account = null, error = null;
   if (dfsConfigured()) {
-    try { account = await validateDfs(); } catch (e) { error = e.message; }
+    try { account = await validateDfs(); dfsAccountCache = account; } catch (e) { error = e.message; }
   }
   ok(res, { configured: dfsConfigured(), source: dfsSource(), login: dfsLoginMasked(), account, error });
 }));

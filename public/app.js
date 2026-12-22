@@ -22,6 +22,7 @@ const state = {
 const aiState = { configured: false, config: null };
 const rankState = { configured: false };
 const semState = { configured: false };
+let dfsAccount = null; // last-known DataForSEO account {balance, currency} for the sidebar
 
 const SUGGEST_SEGMENTS = ['chat_gpt', 'gemini', 'claude', 'perplexity'];
 const SEG_META = {
@@ -119,7 +120,7 @@ function lineChart(series, xLabels, { unit = '%' } = {}) {
     const pts = s.values.map((v, i) => `${px(i).toFixed(1)},${py(v).toFixed(1)}`).join(' '), last = s.values.length - 1;
     return `<polyline fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/><circle cx="${px(last).toFixed(1)}" cy="${py(s.values[last]).toFixed(1)}" r="3.5" fill="${s.color}" stroke="var(--surface)" stroke-width="1.5"/><text x="${(px(last) - 6).toFixed(1)}" y="${(py(s.values[last]) - 8).toFixed(1)}" text-anchor="end" style="fill:${s.color};font-size:12px;font-weight:700">${s.values[last]}${unit}</text>`;
   }).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="trend"><g>${grid}</g><line x1="${L}" y1="${py(0)}" x2="${W - R}" y2="${py(0)}" stroke="var(--axis)" stroke-width="1.5"/>${xl}${lines}</svg>`;
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="trend"><g>${grid}</g><line x1="${L}" y1="${py(0)}" x2="${W - R}" y2="${py(0)}" stroke="var(--axis)" stroke-width="1.5"/>${xl}${lines}</svg>`;
 }
 const lineChartCount = (series, xLabels) => lineChart(series, xLabels, { unit: '' });
 const hbar = (name, pct, max, { me = false, color = 'var(--s1)', val } = {}) =>
@@ -138,8 +139,11 @@ function vGroupedBars(categories, series, { ymax = 100, unit = '%' } = {}) {
   const x0 = (i) => L + band * i + (band - groupW) / 2, py = (v) => T + (1 - Math.min(v, ymax) / ymax) * plotH;
   const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => Math.round(f * ymax)).map((t) => `<line x1="${L}" y1="${py(t)}" x2="${W - R}" y2="${py(t)}" stroke="var(--grid)" stroke-width="1"/><text x="${L - 6}" y="${py(t) + 3}" text-anchor="end" class="axis-txt">${t}${unit}</text>`).join('');
   const bars = categories.map((c, i) => series.map((s, j) => { const v = s.values[i] || 0, x = x0(i) + barW * j, y = py(v), h = Math.max(py(0) - y, 0); return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(barW - 3, 1).toFixed(1)}" height="${h.toFixed(1)}" rx="2.5" fill="${s.color}"><title>${esc(c)} · ${esc(s.name)}: ${v}${unit}</title></rect>${v > 0 ? `<text x="${(x + (barW - 3) / 2).toFixed(1)}" y="${(y - 4).toFixed(1)}" text-anchor="middle" style="fill:var(--ink-soft);font-size:10px;font-weight:700">${v}</text>` : ''}`; }).join('')).join('');
-  const xl = categories.map((c, i) => `<text x="${(L + band * i + band / 2).toFixed(1)}" y="${H - 20}" text-anchor="middle" class="axis-txt" style="font-weight:600">${esc(c)}</text>`).join('');
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="grouped bars">${grid}<line x1="${L}" y1="${py(0)}" x2="${W - R}" y2="${py(0)}" stroke="var(--axis)" stroke-width="1.5"/>${bars}${xl}</svg>`;
+  // Truncate long category names so axis labels never collide on narrow bands.
+  const maxChars = Math.max(6, Math.floor(band / 7));
+  const clip = (s) => { s = String(s); return s.length > maxChars ? s.slice(0, maxChars - 1) + '…' : s; };
+  const xl = categories.map((c, i) => `<text x="${(L + band * i + band / 2).toFixed(1)}" y="${H - 20}" text-anchor="middle" class="axis-txt" style="font-weight:600"><title>${esc(c)}</title>${esc(clip(c))}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="grouped bars">${grid}<line x1="${L}" y1="${py(0)}" x2="${W - R}" y2="${py(0)}" stroke="var(--axis)" stroke-width="1.5"/>${bars}${xl}</svg>`;
 }
 function stacked100(label, segs) {
   const total = segs.reduce((a, s) => a + (s.value || 0), 0) || 1;
@@ -397,8 +401,46 @@ function renderDfsBanner(d) {
   // Admin-only detailed status.
   const adminMsg = d.configured ? `<b>✓ DataForSEO connected</b> <span class="muted">(${esc(d.login || 'account')}, ${d.source})</span> — live checks ready for all users.` : `<b>Not connected.</b> Add the DataForSEO login &amp; password below to enable AI Overview, ChatGPT, Gemini &amp; Google rank tracking for everyone.`;
   const abar = $('#dfsConnBar'); if (abar) { abar.className = 'hint'; abar.innerHTML = adminMsg; }
+  if (d.account) dfsAccount = d.account;
+  renderSideStatus();
 }
 async function loadDfsStatus() { try { renderDfsBanner(await api('/api/dataforseo')); } catch {} }
+
+/* ── Sidebar status: last checked + remaining credits ─────────────────────────── */
+// Most recent moment this project was analysed, from any snapshot stream.
+function lastCheckedAt() {
+  const p = state.project; if (!p) return null;
+  const times = [];
+  (p.aiSnapshots || []).forEach((s) => s.ts && times.push(s.ts));
+  (p.rankSnapshots || []).forEach((s) => s.ts && times.push(s.ts));
+  (p.snapshots || []).forEach((s) => s.ts && times.push(s.ts));
+  if (p.rankResults?.ts) times.push(p.rankResults.ts);
+  if (!times.length) return p.updatedAt || null;
+  return times.sort((a, b) => new Date(b) - new Date(a))[0];
+}
+function relTime(iso) {
+  if (!iso) return '—';
+  const t = new Date(iso).getTime(); if (isNaN(t)) return '—';
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  if (s < 604800) return `${Math.floor(s / 86400)}d ago`;
+  return fmtDate(iso);
+}
+function renderSideStatus() {
+  const el = $('#sideStatus'); if (!el) return;
+  const rows = [];
+  const last = lastCheckedAt();
+  if (state.project && last) rows.push(`<div class="ss-row"><span class="ss-k">Last checked</span><span class="ss-v" title="${esc(fmtFull(last))}">${relTime(last)}</span></div>`);
+  if (dfsAccount && dfsAccount.balance != null) {
+    const bal = Number(dfsAccount.balance);
+    const low = bal < 5;
+    rows.push(`<div class="ss-row"><span class="ss-k">Credits</span><span class="ss-v ${low ? 'low' : ''}" title="DataForSEO balance">${(dfsAccount.currency === 'USD' || !dfsAccount.currency ? '$' : '')}${bal.toFixed(2)}</span></div>`);
+  }
+  if (!rows.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden'); el.innerHTML = rows.join('');
+}
 async function loadRanks() {
   if (!state.project) return;
   try {
@@ -581,13 +623,14 @@ function showAdmin() {
 
 /* ── Sidebar / navigation / project loading ──────────────────────────────────── */
 const VIEW_TITLE = { chat: 'New project', keywords: 'Keyword ranking', prompts: 'Prompt tracking', competitors: 'Competitor analysis', dashboard: 'Dashboard', projects: 'All projects', history: 'Chat history' };
-const DASH_TITLE = { overview: 'Overview', competitors: 'Competitors', sov: 'Brand Share of Voice', aeo: 'AEO — Answer Engine Optimization', geo: 'GEO — Generative Engine Optimization' };
+const DASH_TITLE = { overview: 'Overview', competitors: 'Competitors', sov: 'Brand Share of Voice', aeo: 'AEO — Answer Engine Optimization', geo: 'GEO — Generative Engine Optimization', history: 'History' };
 const DASH_SUB = {
   overview: 'Your AI visibility at a glance — how every assistant and Google see you right now, and how it trends over time.',
   competitors: 'You vs your competitors across every AI assistant — share of voice, mentions and citations, engine by engine.',
   sov: 'Who the AIs name most. Your share of voice against every brand that surfaces in the answers.',
   aeo: 'Google AI Overview visibility and organic ranking performance, benchmarked against your competitors.',
   geo: 'How the LLMs (ChatGPT, Gemini, Claude, Perplexity) see you — visibility, mentions and coverage.',
+  history: 'Every analysis run for this project over time — visibility and citation trends, run by run.',
 };
 function navTo(view, dash) {
   state.view = view;
@@ -619,7 +662,7 @@ function updateNav() {
   $$('.navitem').forEach((b) => { const k = b.dataset.nav; if (k && k !== 'chat' && k !== 'projects') b.classList.toggle('has-data', hasData(k)); });
   const p = state.project;
   $('#brandChip').innerHTML = p ? (p.brandDomain ? `<img src="${favicon(domOf(p.brandDomain))}" alt="">${esc(p.brandName || domOf(p.brandDomain))}` : esc(p.brandName || p.name || '')) : '';
-  renderSetupStrip(); renderProjSwitch();
+  renderSetupStrip(); renderProjSwitch(); renderSideStatus();
 }
 /* ── Top-bar project switcher ─────────────────────────────────────────────────── */
 function renderProjSwitch() {
@@ -657,6 +700,54 @@ function renderDash() {
   else if (sec === 'sov') renderBrandSOV(host);
   else if (sec === 'aeo') renderAEO(host);
   else if (sec === 'geo') renderGEO(host);
+  else if (sec === 'history') renderDashHistory(host);
+}
+
+/* ── Dashboard · History (past analysis runs over time) ───────────────────────── */
+// Group the per-engine AI snapshots into runs (points within ~2 min = one run),
+// so the user can see each historical analysis and how visibility moved over time.
+function groupRuns(snaps) {
+  const sorted = [...(snaps || [])].filter((s) => s && s.ts).sort((a, b) => new Date(a.ts) - new Date(b.ts));
+  const runs = [];
+  for (const s of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && Math.abs(new Date(s.ts) - new Date(last.ts)) < 120000) { last.engines[s.engine] = s; last.ts = s.ts; }
+    else runs.push({ ts: s.ts, engines: { [s.engine]: s } });
+  }
+  return runs.map((r) => {
+    const es = Object.values(r.engines);
+    const avg = (f) => es.length ? Math.round(es.reduce((a, e) => a + (e[f] || 0), 0) / es.length) : 0;
+    return { ts: r.ts, engines: r.engines, count: es.length, mentionRate: avg('mentionRate'), citationRate: avg('citationRate') };
+  });
+}
+function renderDashHistory(host) {
+  const runs = groupRuns(state.project.aiSnapshots);
+  const rankSnaps = (state.project.rankResults && state.project.rankSnapshots) || state.project.rankSnapshots || [];
+  if (!runs.length && !rankSnaps.length) {
+    host.innerHTML = '<p class="muted">No past runs yet. Run the AI engines for this project (or load demo data), and each analysis will be logged here with its date and scores.</p>';
+    return;
+  }
+  // Trend chart of overall visibility & citation rate across runs.
+  let chart = '';
+  if (runs.length >= 2) {
+    const xLabels = runs.map((r) => fmtDate(r.ts));
+    const series = [
+      { name: 'Visibility (mention rate)', color: 'var(--accent)', values: runs.map((r) => r.mentionRate) },
+      { name: 'Citation rate', color: 'var(--good)', values: runs.map((r) => r.citationRate) },
+    ];
+    chart = `<div class="viz"><h3>Visibility over time <span class="muted" style="font-weight:500">— across ${runs.length} runs</span></h3>${legend(series.map((s) => ({ label: s.name, color: s.color, line: true })))}<div class="chartbox">${lineChart(series, xLabels)}</div></div>`;
+  }
+  // Table: one row per run, newest first, with per-engine mention rates.
+  const engCols = ['ai_overview', 'chat_gpt', 'gemini', 'claude', 'perplexity'];
+  const rows = [...runs].reverse().map((r, i, arr) => {
+    const prev = arr[i + 1];
+    const delta = prev ? r.mentionRate - prev.mentionRate : null;
+    const chip = delta == null ? '<span class="muted">—</span>' : delta > 0 ? `<span class="bb cited">▲ ${delta}%</span>` : delta < 0 ? `<span class="bb none">▼ ${Math.abs(delta)}%</span>` : '<span class="muted">no change</span>';
+    const perEng = engCols.map((k) => { const e = r.engines[k]; return `<td>${e ? e.mentionRate + '%' : '<span class="muted">—</span>'}</td>`; }).join('');
+    return `<tr><td><b>${fmtFull(r.ts)}</b></td><td>${r.mentionRate}%</td><td>${r.citationRate}%</td>${perEng}<td>${chip}</td></tr>`;
+  }).join('');
+  const table = `<div class="viz"><h3>Analysis runs <span class="muted" style="font-weight:500">— newest first</span></h3><div style="overflow:auto"><table class="ranktable histtbl"><thead><tr><th>Date &amp; time</th><th>Visibility</th><th>Citations</th><th>AIO</th><th>ChatGPT</th><th>Gemini</th><th>Claude</th><th>Perplexity</th><th>Change</th></tr></thead><tbody>${rows}</tbody></table></div></div>`;
+  host.innerHTML = chart + table;
 }
 
 /* ── Shared dashboard helpers ─────────────────────────────────────────────────── */
@@ -1132,8 +1223,17 @@ function addUser(text) {
   ensureThread();
   const t = $('#chatThread');
   const d = document.createElement('div'); d.className = 'msg user';
-  d.innerHTML = `<div class="av">${AV_USER}</div><div class="bubble">${esc(text).replace(/\n/g, '<br>')}</div>`;
+  d.innerHTML = `<div class="av">${AV_USER}</div><div class="bubble">${esc(text).replace(/\n/g, '<br>')}</div><button class="msg-edit" title="Edit this message and resend" aria-label="Edit and resend">✏️</button>`;
+  d.querySelector('.msg-edit').onclick = () => editUserMessage(text);
   t.appendChild(d); scrollChat();
+}
+// Pencil on a user message: drop its text back into the composer to tweak & resend.
+function editUserMessage(text) {
+  navTo('chat');
+  const inp = $('#chatInput'); if (!inp) return;
+  inp.value = text; autosize(inp); inp.focus();
+  try { inp.setSelectionRange(text.length, text.length); } catch {}
+  inp.scrollIntoView({ block: 'nearest' });
 }
 function addBot(innerHtml = '') {
   ensureThread();

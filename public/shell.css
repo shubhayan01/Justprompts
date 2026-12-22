@@ -570,3 +570,32 @@ body.admin-on .admin-only{display:block}
 .admin-banner{background:var(--grad-soft);border:1px solid var(--accent-ring);border-radius:15px;padding:13px 15px;margin-bottom:18px}
 .admin-banner b{font-size:.95rem}
 #adminBtn .ic .ico{color:var(--y-700)}
+
+/* ── UI polish: keep charts a sensible size, stop labels colliding ───────────── */
+.chartbox svg{max-height:300px}
+.chartbox{overflow:hidden}
+/* Grid/flex tiles must be allowed to shrink or their text overflows and overlaps. */
+.kpis>*,.llmstats>*,.minigrid>*,.aeo-cards>*,.ovstats>*,.sov-split>*{min-width:0}
+.kpi .v,.kpi .l,.kpi .sub,.scorecard .sc-t,.scorecard .sc-s,.llmstat,.minicard{overflow-wrap:anywhere}
+.viz h3{overflow-wrap:anywhere}
+.ranktable{width:100%;border-collapse:collapse}
+.histtbl th,.histtbl td{white-space:nowrap;padding:7px 10px;font-size:.84rem}
+.histtbl tbody tr:hover{background:var(--surface-3)}
+
+/* ── Sidebar status: last checked + remaining credits ───────────────────────── */
+.side-status{display:flex;flex-direction:column;gap:3px;margin:8px 6px 2px;padding:8px 10px;border-radius:11px;
+  background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--hi)}
+.side-status .ss-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.74rem}
+.side-status .ss-k{color:var(--ink-faint);font-weight:600}
+.side-status .ss-v{color:var(--ink);font-weight:700}
+.side-status .ss-v.low{color:var(--bad,#d23)}
+.appshell.collapsed .sidebar .side-status{display:none}
+
+/* ── Chat: edit-and-resend pencil on user messages ──────────────────────────── */
+.msg.user{align-items:center}
+.msg-edit{flex:0 0 auto;align-self:center;width:26px;height:26px;border-radius:8px;border:1px solid transparent;
+  background:transparent;cursor:pointer;opacity:0;transition:opacity .12s,background .12s;font-size:.8rem;line-height:1;
+  display:grid;place-items:center;box-shadow:none;padding:0}
+.msg.user:hover .msg-edit,.msg-edit:focus-visible{opacity:.75}
+.msg-edit:hover{opacity:1;background:var(--surface-3)}
+@media(hover:none){.msg.user .msg-edit{opacity:.6}}
