@@ -599,3 +599,50 @@ body.admin-on .admin-only{display:block}
 .msg.user:hover .msg-edit,.msg-edit:focus-visible{opacity:.75}
 .msg-edit:hover{opacity:1;background:var(--surface-3)}
 @media(hover:none){.msg.user .msg-edit{opacity:.6}}
+
+/* ── Donuts & engine blocks: without explicit sizing these SVGs ballooned to
+   fill their container (huge GEO/competitor graphs, missing score). Constrain. ─ */
+.donut{display:block;width:100%;height:auto;max-width:150px;margin:0 auto}
+.donut-c{font-weight:800;font-size:26px;fill:var(--ink)}
+.scorecard .sc-donut{width:150px;max-width:100%;display:flex;justify-content:center}
+.scorecard .sc-donut .donut{max-width:150px}
+.kpi-span.scorecard .sc-donut .donut{max-width:120px}
+.donuts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:6px}
+@media(max-width:560px){.donuts{grid-template-columns:1fr}}
+.donutbox{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0}
+.donutbox .donut{max-width:132px}
+.donutbox .dt{font-size:.76rem;color:var(--ink-soft);font-weight:650}
+.sov-split .sov-donut .donut{max-width:190px}
+.llmgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(248px,1fr));gap:14px}
+.llmblock{padding:16px;min-width:0}
+.llmhead{display:flex;align-items:center;gap:8px;font-size:.92rem;margin-bottom:8px}
+.llmdot{width:10px;height:10px;border-radius:50%;flex:0 0 auto}
+.llmchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.lchip{font-size:.72rem;font-weight:650;padding:3px 9px;border-radius:999px;background:var(--surface-3);color:var(--ink-soft)}
+.lchip.warn{background:#fdecc8;color:#8a5a00}
+.dlegend{display:flex;flex-wrap:wrap;gap:8px 12px;justify-content:center;margin-top:12px;font-size:.74rem;color:var(--ink-soft)}
+.dlegend .dkey{display:inline-flex;align-items:center;gap:6px;max-width:100%}
+.dlegend .sw{width:10px;height:10px;border-radius:3px;flex:0 0 auto}
+
+/* ── Top-right status: last checked + credit bar (per selected project) ──────── */
+.top-status{display:flex;align-items:center;gap:14px;margin-right:10px}
+.top-status .ts-item{display:flex;align-items:center;gap:7px;font-size:.74rem;color:var(--ink-soft);font-weight:600;
+  background:var(--glass);border:1px solid var(--glass-border);box-shadow:var(--hi);border-radius:999px;padding:5px 11px}
+.top-status .ts-k{color:var(--ink-faint)}
+.top-status .ts-v{color:var(--ink);font-weight:750}
+.top-status .credit .ts-bar{position:relative;width:70px;height:7px;border-radius:999px;background:var(--surface-3);overflow:hidden;flex:0 0 auto}
+.top-status .credit .ts-fill{position:absolute;inset:0 auto 0 0;border-radius:999px;background:var(--good,#2a9d5b)}
+.top-status .credit.mid .ts-fill{background:#e0a500}
+.top-status .credit.low .ts-fill{background:#d23}
+.top-status .credit.low .ts-v{color:#d23}
+@media(max-width:860px){.top-status .ts-k{display:none}.top-status{gap:8px}.top-status .credit .ts-bar{width:48px}}
+@media(max-width:620px){.top-status{display:none}}
+
+/* ── Collapsible answer cards (click a prompt to open its answer) ────────────── */
+.aicard .aihead{width:100%;text-align:left;cursor:pointer;border:none;box-shadow:none;align-items:center}
+.aicard .aihead .q{flex:1 1 auto}
+.aicard .aihead .aicaret{width:16px;height:16px;flex:0 0 auto;color:var(--ink-faint);transition:transform .15s;margin-left:4px}
+.aicard.open .aihead .aicaret{transform:rotate(180deg)}
+.aicard .aibody{display:none}
+.aicard.open .aibody{display:block}
+.aicard .aihead:hover{background:rgba(255,255,255,.6)}

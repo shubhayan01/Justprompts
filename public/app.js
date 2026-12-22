@@ -182,7 +182,8 @@ function sourceChips(sources) {
     return `<a class="chip ${cls}" href="${esc(s.url)}" target="_blank" rel="noopener" title="${esc(s.title || s.label || s.domain)}"><span class="rk">#${s.rank}</span><img src="${favicon(s.domain)}" alt="" width="16" height="16" loading="lazy"><span class="dm">${esc(label)}</span>${sub}${tag}</a>`;
   }).join('') + '</div>';
 }
-const cardShell = (prompt, body, badge) => `<div class="aicard"><div class="aihead"><div class="q">“${esc(prompt)}”</div><div class="bd">${badge || ''}</div></div><div class="aibody">${body}</div></div>`;
+// Collapsible answer card: header is a toggle button, body hidden until clicked.
+const cardShell = (prompt, body, badge) => `<div class="aicard"><button type="button" class="aihead" aria-expanded="false"><span class="q">“${esc(prompt)}”</span><span class="bd">${badge || ''}</span><svg class="ico aicaret" aria-hidden="true"><use href="#i-collapse"/></svg></button><div class="aibody">${body}</div></div>`;
 function aiovCard(r) {
   if (r.error) return cardShell(r.prompt, `<div class="ans no">${esc(r.error)}</div>`, '');
   if (!r.present) { const org = r.organic ? ` <span class="muted small">· you rank #${r.organic.position} organically</span>` : ''; return cardShell(r.prompt, `<p class="muted">No AI Overview shown for this query.${org}</p>`, '<span class="bb none">No AI Overview</span>'); }
@@ -195,7 +196,7 @@ function llmCard(r) {
   return cardShell(r.prompt, `<div class="aobody">${mdToHtml(r.answer)}</div><div class="srcrow"><b class="small">Sources</b>${sourceChips(r.sources)}</div>`, brandBadge(r.brand));
 }
 function bindShots(root = document) {
-  $$('img[data-shot]', root).forEach((img) => img.onclick = () => { $('#shotLightboxImg').src = img.dataset.shot; $('#shotLightbox').classList.remove('hidden'); });
+  $$('img[data-shot]', root).forEach((img) => img.onclick = () => openShot(img.dataset.shot));
 }
 
 /* ── Comparison + overview (shared by chat report, Competitor & Dashboard) ───── */
@@ -429,17 +430,26 @@ function relTime(iso) {
   return fmtDate(iso);
 }
 function renderSideStatus() {
-  const el = $('#sideStatus'); if (!el) return;
-  const rows = [];
+  const el = $('#topStatus'); if (!el) return;
+  const parts = [];
   const last = lastCheckedAt();
-  if (state.project && last) rows.push(`<div class="ss-row"><span class="ss-k">Last checked</span><span class="ss-v" title="${esc(fmtFull(last))}">${relTime(last)}</span></div>`);
+  if (state.project && last) {
+    parts.push(`<div class="ts-item"><span class="ts-k">Last checked</span><span class="ts-v" title="${esc(fmtFull(last))}">${relTime(last)}</span></div>`);
+  }
   if (dfsAccount && dfsAccount.balance != null) {
     const bal = Number(dfsAccount.balance);
-    const low = bal < 5;
-    rows.push(`<div class="ss-row"><span class="ss-k">Credits</span><span class="ss-v ${low ? 'low' : ''}" title="DataForSEO balance">${(dfsAccount.currency === 'USD' || !dfsAccount.currency ? '$' : '')}${bal.toFixed(2)}</span></div>`);
+    // Credit bar: fill relative to a nominal $50 ceiling so the bar means something;
+    // turns amber/red as it runs low.
+    const pct = Math.max(2, Math.min(100, (bal / 50) * 100));
+    const tone = bal < 5 ? 'low' : bal < 15 ? 'mid' : 'ok';
+    const cur = (dfsAccount.currency === 'USD' || !dfsAccount.currency) ? '$' : '';
+    parts.push(`<div class="ts-item credit ${tone}" title="DataForSEO credits remaining: ${cur}${bal.toFixed(2)}">
+      <span class="ts-k">Credits</span>
+      <span class="ts-bar"><span class="ts-fill" style="width:${pct.toFixed(0)}%"></span></span>
+      <span class="ts-v">${cur}${bal.toFixed(2)}</span></div>`);
   }
-  if (!rows.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
-  el.classList.remove('hidden'); el.innerHTML = rows.join('');
+  if (!parts.length) { el.classList.add('hidden'); el.innerHTML = ''; return; }
+  el.classList.remove('hidden'); el.innerHTML = parts.join('');
 }
 async function loadRanks() {
   if (!state.project) return;
@@ -570,8 +580,37 @@ function rptAnswerCard(r, kind) {
   const shot = (kind === 'overview' && r.screenshotUrl) ? `<img class="rshot" src="${esc(r.screenshotUrl)}" alt="SERP">` : '';
   return `<div class="rcard"><div class="rq">“${esc(r.prompt)}” <span class="rbd">${rptBadge(r.brand)} ${org}</span></div>${shot}<div class="rans">${mdToHtml(r.answer)}</div><div class="rsrch">Sources</div>${rptSources(r.sources)}</div>`;
 }
+// Visual executive summary for the PDF — reuses the on-screen chart helpers so
+// the downloaded report leads with graphs (visibility score, SOV, per-engine).
+function rptSummary(p) {
+  let full = []; try { full = fullEngines(); } catch { full = []; }
+  if (!full.length) return '';
+  const youName = p.brandName || 'You';
+  const fc = buildFullComparison();
+  const youO = fc.overall[youName] || { answered: 0, mentioned: 0, cited: 0 };
+  const vis = fc.rate(youO) ?? 0;
+  const donutSvg = donut([{ label: 'Visible', value: vis, color: 'var(--accent)' }, { label: 'rest', value: Math.max(100 - vis, 0), color: 'var(--surface-3)' }], { size: 150, thick: 18, center: vis + '%' });
+  const sov = sovRows(fc).slice(0, 8), sovMax = Math.max(...sov.map((r) => r.sov), 1);
+  const sovBars = sov.map((r) => `<div class="rbar"><span class="rbn">${esc(r.name)}${r.isBrand ? ' (you)' : ''}</span><span class="rtrack"><span class="rfill" style="width:${Math.max(r.sov / sovMax * 100, 2)}%;background:${r.color}"></span></span><span class="rbv">${r.sov}%</span></div>`).join('');
+  let bars = '';
+  const engines = enginesWithData();
+  if (engines.length) {
+    const cmp = buildComparison(engines), cats = engines.map((e) => e.label);
+    const ment = engines.map((e) => { const st = cmp.perEngine[e.seg][youName]; return st && st.answered ? Math.round(st.mentioned / st.answered * 100) : 0; });
+    const cite = engines.map((e) => { const st = cmp.perEngine[e.seg][youName]; return st && st.answered ? Math.round(st.cited / st.answered * 100) : 0; });
+    bars = `<div class="rsub2" style="margin-top:16px">Mentioned vs cited by engine</div><div class="rchart">${vGroupedBars(cats, [{ name: 'Mentioned', color: 'var(--s1)', values: ment }, { name: 'Cited', color: 'var(--good)', values: cite }])}</div>`;
+  }
+  const trend = buildAiTrend(p.aiSnapshots, 'mentionRate');
+  const trendBox = trend && trend.series.length ? `<div class="rsub2" style="margin-top:16px">Visibility over time</div><div class="rchart">${lineChart(trend.series, trend.xLabels)}</div>` : '';
+  return `<section class="rsummary"><h2>Executive summary</h2>
+    <div class="rsumgrid">
+      <div class="rscore">${donutSvg}<div class="rscore-l">Brand Visibility Score</div><div class="rscore-s">named in ${youO.mentioned} of ${youO.answered} answers across ${fc.engines.length} engines</div></div>
+      <div class="rsumbars"><div class="rsub2">Share of voice</div>${sovBars || '<div class="rmuted">No comparison data.</div>'}</div>
+    </div>${bars}${trendBox}</section>`;
+}
 function buildReportHtml(p) {
   const brand = esc(p.brandName || p.name || 'Your brand'); const sections = [];
+  const summary = rptSummary(p); if (summary) sections.push(summary);
   for (const [key, title] of [['aiovResults', 'Google — AI Overview'], ['gptResults', 'ChatGPT'], ['geminiResults', 'Gemini'], ['claudeResults', 'Claude'], ['perplexityResults', 'Perplexity']]) {
     const r = p[key]; if (!r?.results?.length) continue; const s = r.summary || {}; const kind = key === 'aiovResults' ? 'overview' : 'llm';
     const kpis = kind === 'overview' ? `<div class="rkpi"><div class="rl">AI Overviews</div><div class="rv">${s.present}/${s.prompts}</div></div><div class="rkpi"><div class="rl">You mentioned</div><div class="rv">${s.mentionRate}%</div></div><div class="rkpi"><div class="rl">You cited</div><div class="rv">${s.citationRate}%</div></div>` : `<div class="rkpi"><div class="rl">Answered</div><div class="rv">${s.answered}/${s.prompts}</div></div><div class="rkpi"><div class="rl">You mentioned</div><div class="rv">${s.mentionRate}%</div></div><div class="rkpi"><div class="rl">You cited</div><div class="rv">${s.citationRate}%</div></div>`;
@@ -584,7 +623,16 @@ function buildReportHtml(p) {
   }
   if (p.prompts?.length) sections.push(`<section class="rbreak"><h2>Prompts tested <span class="rmuted">(${p.prompts.length})</span></h2><ol class="rlist">${p.prompts.map((pr) => `<li>${esc(pr.text)} <span class="rmuted">${esc(pr.intent || '')}</span></li>`).join('')}</ol></section>`);
   if (!sections.length) sections.push('<section><p class="rmuted">No results yet. Run a check, then download the report.</p></section>');
-  const css = `*{box-sizing:border-box}body{font-family:Inter,sans-serif;color:#16140c;margin:0;padding:32px 36px;font-size:13px;line-height:1.5}.rhead{border-bottom:3px solid #1863dc;padding-bottom:14px;margin-bottom:20px}.rhead h1{margin:0 0 4px;font-size:24px}.rlogo{display:inline-block;width:26px;height:26px;background:#1863dc;color:#fff;font-weight:800;text-align:center;line-height:26px;border-radius:7px;margin-right:8px}section{margin:22px 0}h2{font-size:17px;border-bottom:1px solid #e6e1d0;padding-bottom:6px;margin:0 0 10px}.rmeta{color:#8a846d;font-size:11.5px;margin:-4px 0 12px}.rkpis{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px}.rkpi{border:1px solid #e6e1d0;border-radius:10px;padding:9px 14px;min-width:110px}.rkpi .rl{font-size:10px;text-transform:uppercase;color:#8a846d;font-weight:700}.rkpi .rv{font-size:20px;font-weight:800}.rtbl{width:100%;border-collapse:collapse;font-size:12px}.rtbl th,.rtbl td{text-align:left;padding:5px 8px;border-bottom:1px solid #eee7d6;vertical-align:top}.rurl{color:#1863dc;word-break:break-all;max-width:240px}.rlist{padding-left:20px}.rcard{border:1px solid #e6e1d0;border-radius:10px;padding:12px 14px;margin:10px 0;page-break-inside:avoid}.rq{font-weight:700;margin-bottom:8px}.rans{font-size:12px;line-height:1.55}.rans a{color:#1863dc}.rerr{color:#c23526;background:#fbeceb;padding:8px 10px;border-radius:8px}.rsrch{font-size:10px;text-transform:uppercase;color:#8a846d;font-weight:700;margin:10px 0 2px;border-top:1px dashed #e6e1d0;padding-top:8px}.rsrc{padding-left:20px;font-size:11.5px}.rsrc a{color:#1863dc}.rmuted{color:#8a846d}.ryou{color:#1863dc}.rcomp{color:#c23526}.rbb,.rmini{display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px}.rbb.cited{background:#e2f1e1;color:#2f7a2b}.rbb.ment{background:#dcebfb;color:#1863dc}.rbb.none{background:#eef1f6;color:#8a94a4}.rmini{background:#e7effc;color:#1251b8;margin-left:4px}.rshot{display:block;width:100%;max-width:560px;border:1px solid #e6e1d0;border-radius:8px;margin:4px 0 10px}.rbreak{page-break-before:always}@media print{body{padding:0}@page{margin:16mm 14mm}}`;
+  const css = `:root{--grid:#eceadf;--axis:#cfc9b6;--ink:#16140c;--ink-soft:#6b6552;--ink-faint:#8a846d;--muted-ink:#8a846d;--surface:#fff;--surface-3:#eee7d6;--accent:#1863dc;--good:#2a9d5b;--s1:#1863dc;--s2:#20808d;--s3:#d97757;--s4:#7a5bd6;--s5:#2f9e7a;--s6:#d6a21a;--neutralbar:#b8b29c}
+*{box-sizing:border-box}body{font-family:Inter,sans-serif;color:#16140c;margin:0;padding:32px 36px;font-size:13px;line-height:1.5}
+.rsummary{margin:18px 0 26px}.rsumgrid{display:flex;gap:26px;flex-wrap:wrap;align-items:center}
+.rscore{text-align:center;flex:0 0 auto}.rscore .donut{width:150px;height:150px;display:block;margin:0 auto}.donut-c{font-weight:800;font-size:26px;fill:#16140c}
+.rscore-l{font-weight:800;font-size:12px;margin-top:8px}.rscore-s{color:#8a846d;font-size:11px;max-width:170px;margin:2px auto 0}
+.rsumbars{flex:1 1 300px;min-width:260px}.rsub2{font-size:10px;text-transform:uppercase;color:#8a846d;font-weight:800;letter-spacing:.04em;margin-bottom:8px}
+.rbar{display:flex;align-items:center;gap:8px;margin:5px 0;font-size:11.5px}.rbn{width:130px;flex:0 0 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rtrack{flex:1;height:9px;background:#eee7d6;border-radius:999px;overflow:hidden}.rfill{display:block;height:100%;border-radius:999px}.rbv{width:40px;text-align:right;font-weight:800}
+.rchart{max-width:640px}.rchart svg{width:100%;max-width:640px;height:auto;max-height:300px}.axis-txt{fill:#8a846d;font-size:11px}
+.rhead{border-bottom:3px solid #1863dc;padding-bottom:14px;margin-bottom:20px}.rhead h1{margin:0 0 4px;font-size:24px}.rlogo{display:inline-block;width:26px;height:26px;background:#1863dc;color:#fff;font-weight:800;text-align:center;line-height:26px;border-radius:7px;margin-right:8px}section{margin:22px 0}h2{font-size:17px;border-bottom:1px solid #e6e1d0;padding-bottom:6px;margin:0 0 10px}.rmeta{color:#8a846d;font-size:11.5px;margin:-4px 0 12px}.rkpis{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0 14px}.rkpi{border:1px solid #e6e1d0;border-radius:10px;padding:9px 14px;min-width:110px}.rkpi .rl{font-size:10px;text-transform:uppercase;color:#8a846d;font-weight:700}.rkpi .rv{font-size:20px;font-weight:800}.rtbl{width:100%;border-collapse:collapse;font-size:12px}.rtbl th,.rtbl td{text-align:left;padding:5px 8px;border-bottom:1px solid #eee7d6;vertical-align:top}.rurl{color:#1863dc;word-break:break-all;max-width:240px}.rlist{padding-left:20px}.rcard{border:1px solid #e6e1d0;border-radius:10px;padding:12px 14px;margin:10px 0;page-break-inside:avoid}.rq{font-weight:700;margin-bottom:8px}.rans{font-size:12px;line-height:1.55}.rans a{color:#1863dc}.rerr{color:#c23526;background:#fbeceb;padding:8px 10px;border-radius:8px}.rsrch{font-size:10px;text-transform:uppercase;color:#8a846d;font-weight:700;margin:10px 0 2px;border-top:1px dashed #e6e1d0;padding-top:8px}.rsrc{padding-left:20px;font-size:11.5px}.rsrc a{color:#1863dc}.rmuted{color:#8a846d}.ryou{color:#1863dc}.rcomp{color:#c23526}.rbb,.rmini{display:inline-block;font-size:10px;font-weight:800;padding:2px 8px;border-radius:999px}.rbb.cited{background:#e2f1e1;color:#2f7a2b}.rbb.ment{background:#dcebfb;color:#1863dc}.rbb.none{background:#eef1f6;color:#8a94a4}.rmini{background:#e7effc;color:#1251b8;margin-left:4px}.rshot{display:block;width:100%;max-width:560px;border:1px solid #e6e1d0;border-radius:8px;margin:4px 0 10px}.rbreak{page-break-before:always}@media print{body{padding:0}@page{margin:16mm 14mm}}`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>JustPrompt report — ${brand}</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"><style>${css}</style></head><body><div class="rhead"><h1><span class="rlogo">J</span>${brand} — AI visibility report</h1><div class="rsub">JustPrompt · generated ${fmtFull(new Date().toISOString())}${p.brandDomain ? ' · ' + esc(p.brandDomain) : ''}</div></div>${sections.join('\n')}<script>window.onload=function(){setTimeout(function(){window.focus();window.print();},400);};<\/script></body></html>`;
 }
 function downloadReport() {
@@ -1699,7 +1747,29 @@ $('#settingsClose').onclick = closeSettings;
 $('#settingsBackdrop').onclick = closeSettings;
 $('#detailClose').onclick = () => $('#detailOverlay').classList.add('hidden');
 document.addEventListener('keydown', (e) => { if (e.key !== 'Escape') return; $('#settingsModal').classList.add('hidden'); $('#shotLightbox').classList.add('hidden'); $('#detailOverlay').classList.add('hidden'); });
-$('#shotLightbox').onclick = () => $('#shotLightbox').classList.add('hidden');
+// Collapsible answer cards: click a prompt header to expand/collapse its answer.
+document.addEventListener('click', (e) => {
+  const h = e.target.closest('.aihead'); if (!h) return;
+  const card = h.closest('.aicard'); if (!card) return;
+  const open = card.classList.toggle('open');
+  h.setAttribute('aria-expanded', open ? 'true' : 'false');
+  if (open) bindShots(card); // (re)wire any screenshot now that it's visible
+});
+
+/* ── Screenshot lightbox with image zoom (zooms the IMAGE, not the browser) ───── */
+let shotZoom = 1;
+function applyShotZoom() { const img = $('#shotLightboxImg'); if (img) img.style.transform = `scale(${shotZoom})`; }
+function setShotZoom(z) { shotZoom = Math.max(0.5, Math.min(5, z)); applyShotZoom(); }
+function openShot(src) { shotZoom = 1; const img = $('#shotLightboxImg'); img.src = src; applyShotZoom(); $('#shotLightbox').classList.remove('hidden'); }
+function closeShot() { $('#shotLightbox').classList.add('hidden'); }
+$('#shotZoomIn').onclick = (e) => { e.stopPropagation(); setShotZoom(shotZoom + 0.25); };
+$('#shotZoomOut').onclick = (e) => { e.stopPropagation(); setShotZoom(shotZoom - 0.25); };
+$('#shotZoomReset').onclick = (e) => { e.stopPropagation(); setShotZoom(1); };
+$('#shotClose').onclick = (e) => { e.stopPropagation(); closeShot(); };
+// Click the dark backdrop (not the image/tools) closes it.
+$('#shotLightbox').onclick = (e) => { if (e.target.id === 'shotLightbox' || e.target.id === 'shotStage') closeShot(); };
+// Wheel over the image zooms the image and never the page.
+$('#shotLightbox').addEventListener('wheel', (e) => { e.preventDefault(); setShotZoom(shotZoom + (e.deltaY < 0 ? 0.15 : -0.15)); }, { passive: false });
 
 $('#preferFree').onchange = loadHealth;
 $('#ghostToggle').onchange = onGhostToggle;

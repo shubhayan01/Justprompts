@@ -91,7 +91,6 @@
       <button class="footbtn" id="pdfBtn" title="Download the full project report as one PDF"><span class="ic"><svg class="ico"><use href="#i-download"/></svg></span><span class="lb">PDF report</span></button>
       <button class="footbtn" id="settingsBtn" title="API keys &amp; settings"><span class="ic"><svg class="ico"><use href="#i-gear"/></svg></span><span class="lb">Settings</span></button>
       <button class="footbtn" id="adminBtn" title="Admin — connect data providers for the whole workspace"><span class="ic"><svg class="ico"><use href="#i-gear"/></svg></span><span class="lb">Admin</span></button>
-      <div id="sideStatus" class="side-status hidden"></div>
       <div id="engineStatus" class="side-engines"><span class="muted small">Checking engines…</span></div>
     </div>
   </aside>
@@ -111,6 +110,7 @@
       </div>
       <div class="crumb" id="crumb"></div>
       <div class="spacer"></div>
+      <div id="topStatus" class="top-status hidden"></div>
       <div class="brandchip hidden" id="brandChip"></div>
     </div>
 
@@ -365,7 +365,15 @@
 <div id="overviewOut" class="hidden"></div>
 
 <!-- Lightbox for AI Overview screenshots -->
-<div id="shotLightbox" class="lightbox hidden"><img id="shotLightboxImg" alt="SERP screenshot"></div>
+<div id="shotLightbox" class="lightbox hidden">
+  <div class="lb-tools" id="shotTools">
+    <button type="button" id="shotZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
+    <button type="button" id="shotZoomReset" title="Reset zoom" aria-label="Reset zoom">⟳</button>
+    <button type="button" id="shotZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
+    <button type="button" id="shotClose" title="Close" aria-label="Close">✕</button>
+  </div>
+  <div class="lb-stage" id="shotStage"><img id="shotLightboxImg" alt="SERP screenshot"></div>
+</div>
 
 <script src="app.js"></script>
 </body>
