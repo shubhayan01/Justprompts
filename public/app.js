@@ -1266,7 +1266,13 @@ function ensureThread() {
   if (t.dataset.started) return;
   t.innerHTML = ''; t.classList.remove('empty'); t.dataset.started = '1';
 }
-function scrollChat() { const t = $('#chatThread'); t.scrollTop = t.scrollHeight; }
+function scrollChat() {
+  const t = $('#chatThread'); if (!t) return;
+  // Many steps do addBot() then fill the (initially empty) bubble synchronously
+  // afterwards — e.g. the onboarding prompt picker. Scroll on the next frame so a
+  // tall card that was injected after the bubble was created is scrolled into view.
+  requestAnimationFrame(() => { t.scrollTop = t.scrollHeight; });
+}
 function addUser(text) {
   ensureThread();
   const t = $('#chatThread');
@@ -1524,6 +1530,7 @@ function renderPrompts(bubble) {
     if (state.setup) runReport(addBot(), [...(state.setup.models || [])]);
     else stepReport(addBot());
   };
+  scrollChat();
 }
 function drawPrompts() {
   const b = state.pick.bubble, list = $('#ppList', b);

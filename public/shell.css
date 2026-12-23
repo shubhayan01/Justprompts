@@ -175,7 +175,11 @@ tr:hover td{background:rgba(255,255,255,.4)}
 /* ── Main area ────────────────────────────────────────────────────────────── */
 .mainarea{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden}
 .mainbar{display:flex;align-items:center;gap:12px;padding:13px clamp(16px,3vw,30px);border-bottom:1px solid var(--glass-border);
-  background:rgba(255,255,255,.5);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);flex:0 0 auto;box-shadow:var(--hi)}
+  background:rgba(255,255,255,.5);-webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);flex:0 0 auto;box-shadow:var(--hi);
+  /* backdrop-filter makes this bar its own stacking context; lift the whole bar
+     above the sticky view header (z40) and tabs (z30) so the project dropdown,
+     which is trapped inside this context, can open over them. */
+  position:relative;z-index:50}
 .mainbar .crumb{font-weight:750;font-size:1.04rem}
 .mainbar .spacer{flex:1}
 .brandchip{font-size:.82rem;font-weight:650;color:var(--ink);display:flex;align-items:center;gap:7px;background:var(--glass-strong);border:1px solid var(--glass-border);padding:5px 12px 5px 8px;border-radius:999px;box-shadow:var(--hi),var(--shadow-sm)}
@@ -546,12 +550,12 @@ input.shake{animation:shake .4s}
 .projswitch .ps-ic img{width:24px;height:24px}
 .projswitch .ps-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:.9rem}
 .projswitch .ps-caret{width:14px;height:14px;transform:rotate(-90deg);color:var(--ink-faint);flex:0 0 auto}
-.projmenu{position:absolute;top:calc(100% + 6px);left:0;z-index:60;width:300px;max-width:84vw;background:var(--glass-strong);border:1px solid var(--glass-border);border-radius:16px;
-  -webkit-backdrop-filter:var(--blur);backdrop-filter:var(--blur);box-shadow:var(--hi),var(--shadow-md);padding:6px;display:flex;flex-direction:column;gap:4px}
+.projmenu{position:absolute;top:calc(100% + 6px);left:0;z-index:60;width:300px;max-width:84vw;background:#fffdf7;border:1px solid rgba(40,34,12,.14);border-radius:16px;
+  box-shadow:var(--hi),var(--shadow-md);padding:6px;display:flex;flex-direction:column;gap:4px}
 .projmenu.hidden{display:none}
 .pm-list{max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:2px}
 .pm-item{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:transparent;border:1px solid transparent;color:var(--ink);border-radius:11px;padding:8px 10px;box-shadow:none}
-.pm-item:hover{background:rgba(255,255,255,.65);filter:none}
+.pm-item:hover{background:var(--surface-3);filter:none}
 .pm-item.active{background:var(--accent-soft)}
 .pm-item .pm-ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--grad);color:var(--on-accent);font-weight:800;font-size:12px;flex:0 0 auto;overflow:hidden}
 .pm-item .pm-ic img{width:26px;height:26px}
